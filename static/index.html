@@ -52,7 +52,7 @@
         </div>
       </div>
       <div class="block">
-        <h2>Δείγματα φωνής <small>για Seed-VC, Vevo2 και SoulX-Singer, χωρίς εκπαίδευση</small></h2>
+        <h2>Δείγματα φωνής <small>για Seed-VC, Vevo2, SoulX-Singer και MeanVC2, χωρίς εκπαίδευση</small></h2>
         <div class="drop" id="drop-refs" tabindex="0" role="button"><b>Ρίξε εδώ ένα κομμάτι ήχου με τη φωνή που θέλεις</b><br>10–30 δευτερόλεπτα καθαρής φωνής είναι ιδανικά. Μπορεί να είναι και από τραγούδι.</div>
         <div class="yt" style="margin-top:10px" data-yt="ref"><input type="url" placeholder="ή βάλε link από YouTube (ή άλλο site βίντεο)…" aria-label="Link YouTube"><button class="btn sm">Φέρε τον ήχο</button></div>
         <div class="grid3" style="margin-top:14px">
@@ -319,6 +319,10 @@
         </ul>
       </details>
 
+      <div class="seg" id="tr-kind" style="margin-bottom:16px">
+        <button class="on" data-v="rvc">Φωνή RVC</button>
+        <button data-v="seedvc">Seed-VC fine-tuning (γρήγορο)</button>
+      </div>
       <div class="block">
         <h2>1. Όνομα και dataset</h2>
         <div class="grid2">
@@ -331,6 +335,7 @@
         <label class="f local-only" style="margin-top:14px"><span>Ή φάκελος στον υπολογιστή σου (χωρίς ανέβασμα)</span><input type="text" id="tr-dspath" placeholder="π.χ. D:\Ηχογραφήσεις\Νίκος"></label>
       </div>
 
+      <div id="rvc-train">
       <div class="block">
         <h2>2. Βασικές ρυθμίσεις</h2>
         <div class="grid3">
@@ -447,6 +452,31 @@
         </div>
       </div>
 
+      </div>
+      <div id="ft-train" style="display:none">
+      <div class="block">
+        <h2>2. Seed-VC fine-tuning</h2>
+        <p class="hint" style="margin-bottom:12px">Εκπαιδεύει λίγο το Seed-VC πάνω στη φωνή του dataset, για να μοιάζει πολύ περισσότερο, και στο live. Αρκούν 1–5 λεπτά καθαρής φωνής και λίγα λεπτά εκπαίδευσης. Το αποτέλεσμα «δένεται» σε ένα δείγμα: όπου διαλέγεις αυτό το δείγμα με Seed-VC, χρησιμοποιείται μόνο του το εκπαιδευμένο μοντέλο.</p>
+        <div class="grid2">
+          <label class="f"><span>Δείγμα που θα πάρει την εκπαίδευση</span><select id="ft-ref"></select></label>
+          <div class="f"><span>Τι να εκπαιδευτεί</span>
+            <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px">
+              <label class="check"><input type="checkbox" id="ft-live" checked><span>Live</span></label>
+              <label class="check"><input type="checkbox" id="ft-voice" checked><span>Ομιλία (αρχεία)</span></label>
+              <label class="check"><input type="checkbox" id="ft-sing"><span>Τραγούδι</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="grid3" style="margin-top:14px">
+          <label class="f"><span>Βήματα <output data-for="ft-steps"></output></span><input type="range" id="ft-steps" min="100" max="5000" step="50" value="500"></label>
+          <label class="f"><span>Batch size <output data-for="ft-batch"></output></span><input type="range" id="ft-batch" min="1" max="16" step="1" value="2"></label>
+          <label class="f"><span>Αποθήκευση κάθε (βήματα) <output data-for="ft-save"></output></span><input type="range" id="ft-save" min="50" max="1000" step="50" value="250"></label>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="ft-fresh"><span>Από την αρχή<small>Αλλιώς, αν έχει ξαναεκπαιδευτεί, συνεχίζει από εκεί που είχε μείνει.</small></span></label>
+        <p class="hint" id="ft-note" style="margin-top:10px"></p>
+        <div class="row" style="margin-top:14px"><button class="btn go" id="ft-go">Ξεκίνα fine-tuning</button></div>
+      </div>
+      </div>
       <div class="block" style="margin-top:22px">
         <h2>Εκπαιδεύσεις</h2>
         <div id="projects"></div>

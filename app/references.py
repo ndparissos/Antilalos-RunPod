@@ -32,7 +32,13 @@ def get(rid: str) -> dict:
     wav = d / "ref.wav"
     return {"id": d.name, "name": meta.get("name") or d.name, "path": str(wav), "seconds": round(audio.duration(wav), 1),
             "url": f"/files/references/{d.name}/ref.wav", "added": meta.get("added", 0), "notes": meta.get("notes", ""),
-            "isolated": meta.get("isolated", False)}
+            "isolated": meta.get("isolated", False), "ft": _ft(d)}
+
+
+def _ft(d: Path) -> dict:
+    from .seedvc_ft import info
+
+    return info(d)
 
 
 def listing() -> list[dict]:

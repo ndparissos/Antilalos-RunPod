@@ -29,9 +29,39 @@ def prepare(req, progress):
     return {"ok": True}
 
 
+_ft = {"voice": None, "sing": None}
+BASE = {"voice": ("DiT_seed_v2_uvit_whisper_small_wavenet_bigvgan_pruned.pth",
+                  "config_dit_mel_seed_uvit_whisper_small_wavenet.yml"),
+        "sing": ("DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema.pth",
+                 "config_dit_mel_seed_uvit_whisper_base_f0_44k.yml")}
+
+
+def _apply_ft(w, kind, path, progress):
+    """Βάζει στα μοντέλα του wrapper τα fine-tuned βάρη του δείγματος (ή επαναφέρει τα αρχικά)."""
+    if _ft[kind] == path:
+        return
+    from hf_utils import load_custom_model_from_hf
+    from modules.commons import load_checkpoint
+
+    if path is None:
+        path_ = load_custom_model_from_hf("Plachta/Seed-VC", BASE[kind][0], BASE[kind][1])[0]
+    else:
+        progress(stage="Seed-VC: φόρτωση της εκπαιδευμένης φωνής…")
+        path_ = path
+    model = w.model if kind == "voice" else w.model_f0
+    model, _, _, _ = load_checkpoint(model, None, path_, load_only_params=True, ignore_modules=[], is_distributed=False)
+    for key in model:
+        model[key].eval()
+        model[key].to(w.device)
+    _ft[kind] = path
+
+
 def convert(req, progress):
     w = wrapper()
     singing = bool(req.get("singing"))
+    kind = "sing" if singing else "voice"
+    ft = req.get(f"ft_{kind}")
+    _apply_ft(w, kind, ft[0] if ft else None, progress)
     progress(stage="Seed-VC: μετατροπή…")
     gen = w.convert_voice(
         source=req["source"], target=req["reference"],
@@ -191,17 +221,22 @@ def rt_start(req, progress):
     _w = None                       # ελευθέρωσε τα μεγάλα μοντέλα, το live θέλει τη μνήμη
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
+    ft = req.get("ft") or [None, None]
+    if _rt is not None and _rt.get("ft") != ft[0]:
+        _rt = None                  # άλλο (fine-tuned) μοντέλο
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
     if _rt is None:
         progress(stage="Φόρτωση Seed-VC live (την πρώτη φορά κατεβαίνει ~1.5 GB)…")
         mod = _rt_module()
 
         class A:
             fp16 = bool(req.get("fp16", True)) and torch.cuda.is_available()
-            checkpoint_path = None
-            config_path = None
+            checkpoint_path = ft[0]
+            config_path = ft[1]
 
         mod.prompt_condition = None
-        _rt = {"mod": mod, "models": mod.load_models(A), "stream": None}
+        _rt = {"mod": mod, "models": mod.load_models(A), "stream": None, "ft": ft[0]}
     _rt["mod"].prompt_condition = None
     _rt["stream"] = _Stream(_rt["mod"], _rt["models"], req)
     s = _rt["stream"]

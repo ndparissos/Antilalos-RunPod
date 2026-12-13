@@ -387,6 +387,13 @@ def convert(eid: str, src: Path, ref: Path, out: Path, o: dict, jid: str | None,
     for k in ("steps", "cfg", "ref_seconds", "length_adjust", "mode", "keep_prosody", "language", "temperature"):
         if o.get(k) not in (None, ""):
             params[k] = o[k]
+    if eid == "seedvc" and o.get("use_ft", True):     # fine-tuned μοντέλα του δείγματος, αν υπάρχουν
+        from .seedvc_ft import ft_paths
+
+        for kind in ("voice", "sing"):
+            fp = ft_paths(Path(ref).parent, kind)
+            if fp:
+                params[f"ft_{kind}"] = list(fp)
     worker(eid).call("convert", params, jid)
     if not out.exists():
         raise RuntimeError("Η μηχανή δεν έβγαλε αρχείο.")

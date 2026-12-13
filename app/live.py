@@ -8,6 +8,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -139,8 +140,16 @@ class SeedLive:
         free_memory()
         self.w = xengines.worker(eid)
         self.w.pinned = True
+        extra = {}
+        if eid == "seedvc" and p.get("use_ft", True):
+            from .seedvc_ft import ft_paths
+
+            fp = ft_paths(Path(ref["path"]).parent, "live")
+            if fp:
+                extra["ft"] = list(fp)
+        self.finetuned = bool(extra)
         try:
-            r = self.w.call("rt_start", {**self.p, "reference": ref["path"], "samplerate": samplerate})
+            r = self.w.call("rt_start", {**self.p, **extra, "reference": ref["path"], "samplerate": samplerate})
         except Exception:
             self.w.pinned = False
             raise
@@ -177,6 +186,11 @@ class SeedLive:
             self.gain_out = float(changes["output_audio_gain"]) / 100
         if changes.get("reference"):
             ref = references.get(changes["reference"])
+            if self.eid == "seedvc":
+                from .seedvc_ft import ft_paths
+
+                if bool(ft_paths(Path(ref["path"]).parent, "live")) or self.finetuned:
+                    raise RuntimeError("Αυτό το δείγμα έχει (ή είχε) εκπαιδευμένο μοντέλο: σταμάτα και ξεκίνα ξανά το live.")
             c["reference"] = ref["path"]
             self.ref_name = ref["name"]
             _set(model=f"{ref['name']} ({self.ename})")
@@ -224,8 +238,11 @@ async def _seed_browser(ws: WebSocket, init: dict, loop):
                 data = json.loads(msg["text"])
                 t = data.get("type")
                 if t == "config":
-                    await loop.run_in_executor(_exec, sl.config, data.get("changes") or {})
-                    reply = {"type": "config_applied", "block_frame": sl.block_frame}
+                    try:
+                        await loop.run_in_executor(_exec, sl.config, data.get("changes") or {})
+                        reply = {"type": "config_applied", "block_frame": sl.block_frame}
+                    except RuntimeError as e:
+                        reply = {"type": "status", "message": str(e)}
                 elif t in ("record_start", "record_stop"):
                     name = sl.record(t == "record_start")
                     prev = _state.get("recording")

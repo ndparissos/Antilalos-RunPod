@@ -589,6 +589,32 @@ def train_defaults():
 
 
 # ------------------------------------------------------------------ pretrained & embedders
+# ------------------------------------------------------------------ Seed-VC fine-tuning
+@app.post("/api/seedvc/finetune")
+async def seedvc_finetune(req: Request):
+    from . import seedvc_ft
+
+    body = await req.json()
+    if not body.get("reference") or body["reference"] == "__new__":
+        body["reference"] = "__new__"
+        if not (body.get("name") or "").strip():
+            raise HTTPException(400, "Δώσε όνομα (θα γίνει και το όνομα του νέου δείγματος).")
+    if jobs.busy("train"):
+        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση. Περίμενε να τελειώσει ή ακύρωσέ την.")
+    kinds = ", ".join(seedvc_ft.KINDS[k]["label"] for k in body.get("kinds") or [] if k in seedvc_ft.KINDS)
+    who = body.get("name") if body["reference"] == "__new__" else body["reference"]
+    return jobs.submit("train", f"Seed-VC fine-tuning: {who} ({kinds})", seedvc_ft.run_finetune, body,
+                       lane="train")
+
+
+@app.delete("/api/references/{rid}/ft/{kind}")
+def seedvc_ft_delete(rid: str, kind: str):
+    from . import seedvc_ft
+
+    seedvc_ft.delete(rid, kind)
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ YouTube
 @app.post("/api/youtube")
 async def youtube_fetch(req: Request):

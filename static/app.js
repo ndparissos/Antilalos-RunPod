@@ -132,7 +132,7 @@ async function loadModels() {
   [S.models, S.refs] = await Promise.all([api("/api/models"), api("/api/references")]);
   if (S.voice && !currentVoice()) S.voice = "";
   if (!S.voice && S.models.length) setVoice((S.models.find((m) => m.favorite) || S.models[0]).id, true);
-  renderVoices(); renderRefs(); renderVoicePicks(); renderVoiceSelects(); renderEngineChoice();
+  renderVoices(); renderRefs(); renderVoicePicks(); renderVoiceSelects(); renderEngineChoice(); if (S.trKind === "seedvc") renderFt();
 }
 function setVoice(id, quiet) {
   S.voice = id; localStorage.setItem("voice", id);
@@ -154,7 +154,7 @@ function renderVoicePicks() {
   $$("[data-voice-pick]").forEach((el) => {
     const live = el.closest('[data-page="live"]');
     el.innerHTML = m && isRef()
-      ? `${avatar(m.name, "ring")}<span class="who"><b>${esc(m.name)}</b><span>δείγμα ${fmtSecs(m.seconds)} · ${esc(engineName(live ? S.liveEngine : S.engine))}</span></span><span class="chev">▾</span>`
+      ? `${avatar(m.name, "ring")}<span class="who"><b>${esc(m.name)}</b><span>δείγμα ${fmtSecs(m.seconds)} · ${esc(engineName(live ? S.liveEngine : S.engine))}${(live ? S.liveEngine : S.engine) === "seedvc" && m.ft && m.ft[live ? "live" : "voice"] ? " · εκπαιδευμένο" : ""}</span></span><span class="chev">▾</span>`
       : m
       ? `${avatar(m.name)}<span class="who"><b>${esc(m.name)}</b><span>${voiceMeta(m)}</span></span><span class="chev">▾</span>`
       : `<span class="avatar" style="--h:260">+</span><span class="who"><b>Διάλεξε φωνή</b><span>${S.models.length ? `${S.models.length} στη βιβλιοθήκη` : "Πρόσθεσε πρώτα μια φωνή"}</span></span>`;
@@ -245,11 +245,15 @@ function renderRefs() {
   const box = $("#refs"); if (!box) return;
   if (!S.refs.length) { box.innerHTML = '<p class="hint">Δεν έχεις ακόμα δείγματα. Με ένα δείγμα και τη μηχανή Seed-VC παίρνεις μια φωνή αμέσως.</p>'; return; }
   box.innerHTML = `<div class="refs">${S.refs.map((r) => `<div class="ref ${`ref:${r.id}` === S.voice ? "sel" : ""}" data-id="${esc(r.id)}">${avatar(r.name, "ring")}
-    <div><div class="nm" style="font-weight:650">${esc(r.name)}</div><div class="hint">${fmtSecs(r.seconds)}${r.isolated ? " · χωρίς μουσική" : ""}</div></div>
+    <div><div class="nm" style="font-weight:650">${esc(r.name)}</div><div class="hint">${fmtSecs(r.seconds)}${r.isolated ? " · χωρίς μουσική" : ""}</div>${Object.keys(r.ft || {}).length ? `<div class="hint" style="color:var(--in)">Seed-VC εκπαιδευμένο: ${Object.keys(r.ft).map((k) => `${({ live: "Live", voice: "Ομιλία", sing: "Τραγούδι" })[k]}<button class="linkbtn" data-ftdel="${k}" title="Σβήσε αυτό το εκπαιδευμένο μοντέλο" aria-label="Σβήσε">×</button>`).join(" ")}</div>` : ""}</div>
     <audio controls preload="none" src="${encodeURI(r.url)}"></audio>
     <div class="acts row" style="gap:6px"><button class="btn sm ${`ref:${r.id}` === S.voice ? "" : "go"}" data-a="use" style="${`ref:${r.id}` === S.voice ? "" : "padding:5px 12px;font-size:13.5px"}">${`ref:${r.id}` === S.voice ? "Επιλεγμένο" : "Χρήση"}</button><button class="btn sm ghost" data-a="ren">Μετονομασία</button><button class="btn sm ghost danger" data-a="del">Σβήσε</button></div></div>`).join("")}</div>`;
   $$(".ref", box).forEach((row) => {
     const id = row.dataset.id, r = S.refs.find((x) => x.id === id);
+    $$("[data-ftdel]", row).forEach((b) => b.onclick = () => act(b, async () => {
+      if (!confirm("Να σβηστεί το εκπαιδευμένο μοντέλο; Το δείγμα μένει και δουλεύει όπως πριν.")) return;
+      await api(`/api/references/${encodeURIComponent(id)}/ft/${b.dataset.ftdel}`, { method: "DELETE" }); await loadModels();
+    }));
     $$("[data-a]", row).forEach((b) => b.onclick = () => act(b, async () => {
       if (b.dataset.a === "use") { setVoice(`ref:${id}`); toast(`Επιλέχθηκε το δείγμα «${r.name}»`, "ok"); }
       if (b.dataset.a === "ren") { const n = prompt("Νέο όνομα:", r.name); if (n) { const x = await api(`/api/references/${encodeURIComponent(id)}`, { method: "PATCH", json: { name: n } }); if (S.voice === `ref:${id}`) setVoice(`ref:${x.id}`, true); await loadModels(); } }
@@ -267,7 +271,7 @@ async function addReference(files) {
 }
 async function loadEngines() {
   S.engines = await api("/api/engines").catch(() => S.engines);
-  renderEngines(); renderEngineChoice(); renderLiveEngine();
+  renderEngines(); renderEngineChoice(); renderLiveEngine(); if (S.trKind === "seedvc") renderFt();
 }
 function renderEngines() {
   const box = $("#engines"); if (!box) return;
@@ -298,7 +302,8 @@ const ENGINE_GUIDE = {
       "Στη Μετατροπή διάλεξε το δείγμα από το κουμπί φωνής και μηχανή Seed-VC.",
       "Ομιλία: άφησε «Αυτόματος τόνος» ανοιχτό. Τραγούδι: διάλεξε «Τραγούδι με μουσική» ή τσέκαρε «Είναι τραγούδι».",
       "Πάτα «Μετάτρεψε». Η πρώτη φορά αργεί λίγο γιατί φορτώνει τη μηχανή στην κάρτα.",
-      "Live: στη σελίδα Live διάλεξε το δείγμα, «Seed-VC» στο «Live με δείγμα» και πάτα ▶."],
+      "Live: στη σελίδα Live διάλεξε το δείγμα, «Seed-VC» στο «Live με δείγμα» και πάτα ▶.",
+      "Για να μοιάζει πολύ περισσότερο: Εκπαίδευση → «Seed-VC fine-tuning» με 1–5 λεπτά της φωνής (λίγα λεπτά εκπαίδευση)."],
     tips: ["Βήματα 25 για ομιλία, 30–50 για τραγούδι (πιο αργά, καλύτερα).",
       "Στο live: 6–10 βήματα, κομμάτι 180 ms. Αν ακούς κοψίματα, CFG 0 και λιγότερα βήματα ή μεγαλύτερο κομμάτι.",
       "CFG 0.7. Στο 0 γίνεται ~1,5× πιο γρήγορο με ελάχιστη διαφορά.",
@@ -1137,7 +1142,41 @@ function dsInfo() {
   if ($("#tr-dspath") && $("#tr-dspath").value.trim()) { $("#ds-info").textContent = `Θα χρησιμοποιηθεί ο φάκελος: ${$("#tr-dspath").value.trim()}`; return; }
   $("#ds-info").textContent = !n ? "Δώσε πρώτα όνομα στη φωνή." : d ? `Dataset «${d.name}»: ${d.files} αρχεία${d.seconds ? `, ${fmtSecs(d.seconds)} ήχου` : ""}. ${d.seconds && d.seconds < 300 ? "Λίγο: ιδανικά 10–30 λεπτά." : ""}` : `Το dataset «${n}» είναι άδειο.`;
 }
+function setTrKind(k) {
+  S.trKind = k; localStorage.setItem("trKind", k);
+  $$("#tr-kind button").forEach((b) => b.classList.toggle("on", b.dataset.v === k));
+  $("#rvc-train").style.display = k === "rvc" ? "" : "none";
+  $("#ft-train").style.display = k === "seedvc" ? "" : "none";
+  if (k === "seedvc") renderFt();
+}
+function renderFt() {
+  const sel = $("#ft-ref"), v = sel.value;
+  sel.innerHTML = '<option value="__new__">Νέο δείγμα από το dataset (με το όνομα πάνω)</option>'
+    + (S.refs || []).map((r) => `<option value="${esc(r.id)}">${esc(r.name)}${Object.keys(r.ft || {}).length ? ` · εκπαιδευμένο: ${Object.keys(r.ft).map((k) => ({ live: "Live", voice: "Ομιλία", sing: "Τραγούδι" })[k]).join(", ")}` : ""}</option>`).join("");
+  if ([...sel.options].some((o) => o.value === v)) sel.value = v;
+  const e = (S.engines || []).find((x) => x.id === "seedvc");
+  const g = S.state && S.state.gpu && S.state.gpu.gpus && S.state.gpu.gpus[0];
+  const steps = +$("#ft-steps").value, kinds = ["live", "voice", "sing"].filter((k) => $(`#ft-${k}`).checked).length || 1;
+  $("#ft-note").textContent = [
+    e && !e.installed ? "Πρώτα εγκατάστησε το Seed-VC από τις Μηχανές." : "",
+    g ? `${g.name}, ${g.vram_gb} GB: ${g.vram_gb <= 8 ? "batch 1–2 (στο Τραγούδι 1)" : g.vram_gb <= 16 ? "batch 2–4" : "batch 4–8"}.` : "Χωρίς κάρτα NVIDIA το fine-tuning δεν γίνεται.",
+    `Υπολογισμός: περίπου ${Math.max(2, Math.round(steps / 100 * 1.5 * kinds))}–${Math.max(4, Math.round(steps / 100 * 3 * kinds))} λεπτά, ανάλογα με την κάρτα (η πρώτη φορά κατεβάζει και βοηθητικά μοντέλα).`,
+  ].filter(Boolean).join(" ");
+}
 function initTrain() {
+  $$("#tr-kind button").forEach((b) => b.onclick = () => setTrKind(b.dataset.v));
+  setTrKind(localStorage.getItem("trKind") || "rvc");
+  ["#ft-steps", "#ft-live", "#ft-voice", "#ft-sing"].forEach((id) => $(id).addEventListener("input", renderFt));
+  $("#ft-go").onclick = () => act(null, async () => {
+    const kinds = ["live", "voice", "sing"].filter((k) => $(`#ft-${k}`).checked);
+    if (!kinds.length) throw new Error("Διάλεξε τι θα εκπαιδευτεί: Live, Ομιλία ή Τραγούδι.");
+    const name = ($("#tr-name").value || "").trim();
+    const dspath = ($("#tr-dspath") || {}).value?.trim() || "";
+    const ds = dspath ? "" : dsName();
+    if (!ds && !dspath) throw new Error("Δώσε όνομα και ρίξε ηχογραφήσεις στο dataset.");
+    await submitJob($("#ft-go"), "/api/seedvc/finetune", { reference: $("#ft-ref").value, name, dataset: ds, dataset_path: dspath,
+      kinds, steps: +$("#ft-steps").value, batch_size: +$("#ft-batch").value, save_every: +$("#ft-save").value, fresh: $("#ft-fresh").checked });
+  });
   $("#tr-name").addEventListener("input", () => { dsInfo(); delete $("#tr-go").dataset.cont; $("#tr-go").textContent = "Ξεκίνα εκπαίδευση"; });
   $("#tr-dataset").onchange = dsInfo;
   if ($("#tr-dspath")) $("#tr-dspath").addEventListener("input", dsInfo);

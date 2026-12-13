@@ -470,3 +470,5 @@ details.adv-block:not([open]) > summary::after { margin-bottom: 0; }
 .yt { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .yt input[type=url] { flex: 1 1 280px; min-width: 0; }
 .yt .yt-t { width: 84px; }
+.linkbtn { background: none; border: 0; color: var(--dim); cursor: pointer; font: inherit; padding: 0 2px; }
+.linkbtn:hover { color: var(--out); }
