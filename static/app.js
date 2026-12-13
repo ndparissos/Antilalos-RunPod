@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const S = {
   state: null, models: [], jobs: new Map(), files: {}, pitch: {}, page: "voices",
   voice: localStorage.getItem("voice") || "", live: null, refs: [], engines: [],
-  engine: localStorage.getItem("engine") || "seedvc", liveEngine: localStorage.getItem("liveEngine") || "seedvc", liveMode: "browser", lastJobPoll: 0, logsOpen: new Set(),
+  engine: localStorage.getItem("engine") || "seedvc", vevoMode: localStorage.getItem("vevoMode") || "timbre", liveEngine: localStorage.getItem("liveEngine") || "seedvc", liveMode: "browser", lastJobPoll: 0, logsOpen: new Set(),
 };
 
 /* ------------------------------------------------------------------ βοηθητικά */
@@ -314,6 +314,8 @@ const ENGINE_GUIDE = {
       "Βήματα 32· με 16–20 πάει διπλάσια ταχύτητα με λίγη απώλεια.",
       "Αυτόματος τόνος: ανοιχτός για ομιλία. Αν βάλεις τόνο με το χέρι, μετράει εκείνος.",
       "«Δεν φτάνει η μνήμη» = μίκρυνε το «Πόσο από το δείγμα».",
+      "«Πλήρες»: παίρνει και ύφος/προφορά από το δείγμα. Βγάζει μόνο του τα λόγια, οπότε διάλεξε γλώσσα αν τα μπερδεύει. Θέλει 12 GB+ (π.χ. RunPod).",
+      "Στο «Πλήρες» με τραγούδι άφησε ανοιχτό το «Κράτα μελωδία και τονισμό».",
       "Μόνο για μη εμπορική χρήση (άδεια των μοντέλων)."],
   },
   soulx: {
@@ -343,7 +345,7 @@ function guideHtml(id, open) {
 }
 const ENGINE_HINTS = {
   seedvc: "Γρήγορο και ισορροπημένο. Για ομιλία και τραγούδι. Καλό ξεκίνημα.",
-  vevo2: "Κρατά πιο πιστά το ύφος και το συναίσθημα. Πιο αργό, θέλει περισσότερη κάρτα.",
+  vevo2: "«Μόνο χροιά»: κρατά πιστά το ύφος του αρχικού. «Πλήρες»: παίρνει και ύφος/προφορά από το δείγμα (θέλει 12 GB+).",
   soulx: "Μόνο για τραγούδι. Εκπαιδευμένο κυρίως σε κινέζικα/αγγλικά: στα ελληνικά δοκίμασέ το και σύγκρινε.",
   meanvc2: "Πολύ γρήγορο, φτιαγμένο για live. Μόνο ομιλία, ήχος 16 kHz.",
 };
@@ -370,11 +372,26 @@ function renderEngineChoice() {
   const def = { seedvc: [25, 0.7], vevo2: [32, 0], soulx: [32, 3], meanvc2: [2, 0] }[S.engine] || [30, 0.7];
   if (S.zsEngineShown !== S.engine) { $("#zs-steps").value = def[0]; $("#zs-cfg").value = def[1]; $("#zs-steps").dispatchEvent(new Event("input")); $("#zs-cfg").dispatchEvent(new Event("input")); S.zsEngineShown = S.engine; }
   $("#zs-cfg").closest("label").style.display = ["vevo2", "meanvc2"].includes(S.engine) ? "none" : "";
+  renderVevoMode();
   $("#zs-singing-wrap").style.display = ["soulx", "meanvc2"].includes(S.engine) ? "none" : "";
 }
+function renderVevoMode() {
+  const on = isRef() && S.engine === "vevo2";
+  $("#zs-vevo").style.display = on ? "" : "none";
+  if (!on) return;
+  const m = S.vevoMode || "timbre";
+  $$("#zs-vmode button").forEach((b) => b.classList.toggle("on", b.dataset.v === m));
+  $("#zs-full-opts").style.display = m === "full" ? "" : "none";
+  const g = S.state && S.state.gpu && S.state.gpu.gpus && S.state.gpu.gpus[0];
+  $("#zs-vmode-note").textContent = m === "full"
+    ? `Βγάζει μόνο του τα λόγια (Whisper) και ξαναγράφει τον τρόπο ομιλίας με βάση το δείγμα, οπότε παίρνει και κάτι από την προφορά του. Πιο αργό. Την πρώτη φορά κατεβαίνουν ~1.5 GB.${g && g.vram_gb < 12 ? ` Η κάρτα σου έχει ${g.vram_gb} GB: μπορεί να μη φτάσει η μνήμη· στο RunPod τρέχει άνετα.` : ""}`
+    : "Αλλάζει μόνο τη φωνή. Ύφος, ρυθμός και προφορά μένουν του αρχικού.";
+}
 function zsOptions(singing) {
-  return { steps: +$("#zs-steps").value, cfg: +$("#zs-cfg").value, ref_seconds: S.engine === "vevo2" ? +$("#zs-ref").value : undefined,
+  const o = { steps: +$("#zs-steps").value, cfg: +$("#zs-cfg").value, ref_seconds: S.engine === "vevo2" ? +$("#zs-ref").value : undefined,
     auto_pitch: $("#zs-auto").checked, singing: singing || $("#zs-singing").checked };
+  if (S.engine === "vevo2" && S.vevoMode === "full") Object.assign(o, { mode: "full", keep_prosody: $("#zs-keep").dataset.touched ? $("#zs-keep").checked : !!o.singing, language: $("#zs-lang").value, temperature: +$("#zs-temp").value });
+  return o;
 }
 function targetBody() {
   const v = currentVoice();
@@ -647,6 +664,7 @@ function setConvMode(m) {
   $$("#conv-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === m));
   $("#song-opts").style.display = m === "song" ? "" : "none";
   if (!$("#zs-auto").dataset.touched) $("#zs-auto").checked = m !== "song";   // στο τραγούδι κρατάμε τη μελωδία όπως είναι
+  if (!$("#zs-keep").dataset.touched) $("#zs-keep").checked = m === "song";
   $("#voice-opts").style.display = m === "song" ? "none" : "";
   $("#conv-mode-hint").textContent = m === "song"
     ? "Χωρίζει πρώτα φωνή και μουσική, αλλάζει μόνο τη φωνή και τα ξαναενώνει. Βγάζει το τελικό τραγούδι και τα κομμάτια χωριστά."
@@ -862,6 +880,10 @@ function drawScope() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+function initVevo() {
+  $$("#zs-vmode button").forEach((b) => b.onclick = () => { S.vevoMode = b.dataset.v; localStorage.setItem("vevoMode", S.vevoMode); renderVevoMode(); });
+  $("#zs-keep").addEventListener("change", () => { $("#zs-keep").dataset.touched = "1"; });
 }
 function initLive() {
   buildPitch("live", (v) => liveChange({ f0_up_key: v }));
@@ -1222,7 +1244,7 @@ async function init() {
   };
   $("#jobs-open").onclick = () => $("#jobs").classList.add("open");
   $("#jobs-close").onclick = () => $("#jobs").classList.remove("open");
-  initConvert(); initLive(); initTts(); initSeparate(); initTrain(); initTools(); initSettings();
+  initConvert(); initVevo(); initLive(); initTts(); initSeparate(); initTrain(); initTools(); initSettings();
   await loadEngines();
   await loadModels();
   await pollJobs(true);

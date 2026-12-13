@@ -50,10 +50,11 @@ ENGINES = {
         "reqs": ["accelerate", "safetensors", "librosa==0.10.2", "ipython", "openai-whisper", "praat-parselmouth",
                  "torchcrepe", "transformers==4.46.3", "huggingface-hub>=0.28.1", "pyyaml", "json5", "einops",
                  "numpy<2", "soundfile", "pyworld", "setuptools<81", "ruamel.yaml", "six"],
-        "desc": "Το πιο «πλήρες» μοντέλο (Amphion): κρατά ύφος, ρυθμό και συναίσθημα και αλλάζει μόνο τη φωνή. "
-                "Ομιλία και τραγούδι. Πιο αργό και βαρύ.",
+        "desc": "Το πιο «πλήρες» μοντέλο (Amphion). Δύο λειτουργίες: «Μόνο χροιά» κρατά ύφος, ρυθμό και προφορά και "
+                "αλλάζει μόνο τη φωνή· «Πλήρες» παίρνει από το δείγμα και ύφος/προφορά (γλωσσικό μοντέλο, θέλει 12 GB+). "
+                "Ομιλία και τραγούδι.",
         "good_for": ["voice", "song"],
-        "size": "~9 GB", "vram": "6 GB+ (με δείγμα 12″), 10 GB+ με 30″",
+        "size": "~9 GB (+1.5 GB για το πλήρες)", "vram": "χροιά: 6 GB+ · πλήρες: 12 GB+",
         "license": "Κώδικας MIT · μοντέλα CC BY-NC-ND 4.0 (μόνο μη εμπορική χρήση)",
     },
     "soulx": {
@@ -383,7 +384,7 @@ def convert(eid: str, src: Path, ref: Path, out: Path, o: dict, jid: str | None,
     free_memory()
     params = {"source": str(src), "reference": str(ref), "output": str(out), "singing": singing,
               "pitch": int(o.get("pitch", 0)), "auto_pitch": bool(o.get("auto_pitch", True))}
-    for k in ("steps", "cfg", "ref_seconds", "length_adjust"):
+    for k in ("steps", "cfg", "ref_seconds", "length_adjust", "mode", "keep_prosody", "language", "temperature"):
         if o.get(k) not in (None, ""):
             params[k] = o[k]
     worker(eid).call("convert", params, jid)
