@@ -541,7 +541,7 @@ async def train(req: Request):
     if not (body.get("name") or "").strip():
         raise HTTPException(400, "Δώσε όνομα στη φωνή.")
     if jobs.busy("train"):
-        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση. Περίμενε να τελειώσει ή ακύρωσέ την.")
+        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση ή εγκατάσταση μηχανής. Περίμενε να τελειώσει ή ακύρωσέ την.")
     body["name"] = library.safe_name(body["name"])
     return jobs.submit("train", f"Εκπαίδευση: {body['name']}", training.run_train, body, lane="train")
 
@@ -560,7 +560,7 @@ async def train_steps(name: str, req: Request):
     if not body.get("steps"):
         raise HTTPException(400, "Διάλεξε βήμα.")
     if jobs.busy("train"):
-        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση. Περίμενε να τελειώσει ή ακύρωσέ την.")
+        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση ή εγκατάσταση μηχανής. Περίμενε να τελειώσει ή ακύρωσέ την.")
     names = {"preprocess": "προεπεξεργασία", "extract": "εξαγωγή", "train": "εκπαίδευση", "index": "index"}
     t = " + ".join(names.get(x, x) for x in body["steps"] if x in names)
     return jobs.submit("train", f"{body['name']}: {t}", training.run_train, body, lane="train")
@@ -600,7 +600,7 @@ async def seedvc_finetune(req: Request):
         if not (body.get("name") or "").strip():
             raise HTTPException(400, "Δώσε όνομα (θα γίνει και το όνομα του νέου δείγματος).")
     if jobs.busy("train"):
-        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση. Περίμενε να τελειώσει ή ακύρωσέ την.")
+        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση ή εγκατάσταση μηχανής. Περίμενε να τελειώσει ή ακύρωσέ την.")
     kinds = ", ".join(seedvc_ft.KINDS[k]["label"] for k in body.get("kinds") or [] if k in seedvc_ft.KINDS)
     who = body.get("name") if body["reference"] == "__new__" else body["reference"]
     return jobs.submit("train", f"Seed-VC fine-tuning: {who} ({kinds})", seedvc_ft.run_finetune, body,

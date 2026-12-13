@@ -247,6 +247,8 @@ class Worker:
             "HF_HUB_DISABLE_TELEMETRY": "1", "TOKENIZERS_PARALLELISM": "false",
         })
         env.pop("VIRTUAL_ENV", None)
+        for k in ("HF_HOME", "XDG_CACHE_HOME", "TORCH_HOME"):
+            Path(env[k]).mkdir(parents=True, exist_ok=True)
         self.q = queue.Queue()
         self.proc = subprocess.Popen([str(_py(self.eid)), str(WORKERS / ENGINES[self.eid]["worker"])], cwd=str(d / "src"),
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

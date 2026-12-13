@@ -68,7 +68,13 @@ def prepare(req, progress):
         # μόνο οι ρυθμίσεις (~10 KB) του WavLM-Large: κατεβαίνει το αρχείο, κρατάμε το cfg και το σβήνουμε
         big = os.path.join(ROOT, "preprocess/ckpts/wavlm_large.pt")
         progress(stage="Ρυθμίσεις WavLM (κατεβαίνει 1.2 GB και σβήνεται μετά)…")
-        _download(WAVLM_LARGE_URL, big, progress, "WavLM-Large")
+        try:   # το αντίγραφο του s3prl στο Hugging Face (έχει το κλειδί "cfg")
+            tmpdir = os.path.join(ROOT, "preprocess/ckpts/_wavlm")
+            got = hf_hub_download("s3prl/converted_ckpts", "wavlm_large.pt", local_dir=tmpdir)
+            shutil.move(got, big)
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        except Exception:  # noqa: BLE001
+            _download(WAVLM_LARGE_URL, big, progress, "WavLM-Large")
         ck = torch.load(big, map_location="cpu", weights_only=False)
         torch.save(ck.get("cfg", ck.get("config")), cfg)
         del ck

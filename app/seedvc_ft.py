@@ -137,10 +137,13 @@ def run_finetune(jid: str, p: dict):
     free_memory()
     src = xengines._edir("seedvc") / "src"
     py = str(xengines._py("seedvc"))
+    # ίδιοι φάκελοι cache με τον worker, για να μην ξανακατεβαίνουν τα μοντέλα
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8",
-               HF_HOME=str(xengines.ENGINES_DIR / "hf"), XDG_CACHE_HOME=str(xengines.ENGINES_DIR / "cache"),
-               TORCH_HOME=str(xengines.ENGINES_DIR / "torch"))
+               HF_HOME=str(xengines.ENGINES_DIR / ".hf"), XDG_CACHE_HOME=str(xengines.ENGINES_DIR / ".cache"),
+               TORCH_HOME=str(xengines.ENGINES_DIR / ".torch"), HF_HUB_DISABLE_TELEMETRY="1")
     env.pop("VIRTUAL_ENV", None)
+    for k in ("HF_HOME", "XDG_CACHE_HOME", "TORCH_HOME"):
+        Path(env[k]).mkdir(parents=True, exist_ok=True)
     try:
         for ki, kind in enumerate(kinds):
             run_dir = ref_dir / "ft" / kind
