@@ -269,29 +269,85 @@ async function loadEngines() {
 function renderEngines() {
   const box = $("#engines"); if (!box) return;
   const jobOf = (id) => [...S.jobs.values()].find((j) => j.kind === "engine-install" && j.params && j.params.engine === id && ["queued", "running"].includes(j.status));
-  box.innerHTML = `<div class="engine"><div><h3>RVC <span class="tag ok">πάντα έτοιμο</span></h3><p>Οι φωνές .pth που εκπαιδεύεις. Η πιο γρήγορη μηχανή και η μόνη για live.</p></div><div class="side"></div></div>` + S.engines.map((e) => {
+  box.innerHTML = `<div class="engine"><div><h3>RVC <span class="tag ok">πάντα έτοιμο</span></h3><p>Οι φωνές .pth που εκπαιδεύεις. Η πιο γρήγορη μηχανή και η μόνη για live.</p>${guideHtml("rvc")}</div><div class="side"></div></div>` + S.engines.map((e) => {
     const j = jobOf(e.id);
     const state = j ? `<span class="tag run">${esc(j.stage || "εγκατάσταση…")}</span>` : e.installed ? `<span class="tag ok">εγκατεστημένο</span>${e.outdated ? ' <span class="tag">υπάρχει νεότερη έκδοση</span>' : ""}` : "";
     return `<div class="engine"><div><h3>${esc(e.name)} ${state}</h3><p>${esc(e.desc)}</p>
-      <div class="facts"><span><b>Για:</b> ${e.good_for.map((g) => g === "song" ? "τραγούδι" : "ομιλία").join(", ")}</span><span><b>Χώρος:</b> ${esc(e.size)}</span><span><b>Κάρτα:</b> ${esc(e.vram)}</span><span><b>Άδεια:</b> ${esc(e.license)}</span></div></div>
+      <div class="facts"><span><b>Για:</b> ${e.good_for.map((g) => g === "song" ? "τραγούδι" : "ομιλία").join(", ")}</span><span><b>Χώρος:</b> ${esc(e.size)}</span><span><b>Κάρτα:</b> ${esc(e.vram)}</span><span><b>Άδεια:</b> ${esc(e.license)}</span></div>${guideHtml(e.id)}</div>
       <div class="side">${j ? "" : e.installed ? `${e.outdated ? `<button class="btn sm" data-inst="${e.id}">Ενημέρωση</button>` : ""}<button class="btn sm ghost danger" data-un="${e.id}">Απεγκατάσταση</button>` : `<button class="btn go" data-inst="${e.id}" style="padding:9px 18px;font-size:14.5px">Εγκατάσταση</button>`}</div></div>`;
   }).join("");
   $$("[data-inst]", box).forEach((b) => b.onclick = () => submitJob(b, `/api/engines/${b.dataset.inst}/install`, {}).then(() => setTimeout(renderEngines, 300)));
   $$("[data-un]", box).forEach((b) => b.onclick = () => act(b, async () => { if (!confirm("Να σβηστεί η μηχανή και τα μοντέλα της; Τα δείγματά σου μένουν.")) return; await api(`/api/engines/${b.dataset.un}`, { method: "DELETE" }); loadEngines(); }));
+}
+const ENGINE_GUIDE = {
+  rvc: {
+    steps: ["Πρόσθεσε τη φωνή στις Φωνές: .pth μαζί με το .index του (ή .zip).", "Πάτα «Χρήση» στη φωνή.",
+      "Μετατροπή: ρίξε το αρχείο, διάλεξε «Φωνή / ομιλία» ή «Τραγούδι με μουσική».",
+      "Τόνος: +12 άντρας → γυναίκα, −12 το ανάποδο, 0 για ίδιο φύλο. Πάτα «Μετάτρεψε».",
+      "Για live: σελίδα Live, διάλεξε μικρόφωνο και έξοδο, πάτα ▶."],
+    tips: ["Ομοιότητα (index) 0.5–0.75. Αν «τρίζει» ή ακούγεται μεταλλική, κατέβασέ τη.",
+      "Προστασία συμφώνων 0.33. Πιο χαμηλά αλλάζει πιο έντονα, πιο ψηλά κρατά καθαρά τα σ, τ, κ.",
+      "Αλγόριθμος pitch: rmvpe για σχεδόν όλα· crepe αν χαλάει σε πολύ ψηλές νότες.",
+      "Βάλε στη φωνή «προεπιλεγμένο τόνο» από την Επεξεργασία, για να μπαίνει μόνος του."],
+  },
+  seedvc: {
+    steps: ["Φτιάξε δείγμα στις Φωνές: ρίξε 10–30″ καθαρής φωνής (τσέκαρε «Έχει μουσική» αν χρειάζεται).",
+      "Στη Μετατροπή διάλεξε το δείγμα από το κουμπί φωνής και μηχανή Seed-VC.",
+      "Ομιλία: άφησε «Αυτόματος τόνος» ανοιχτό. Τραγούδι: διάλεξε «Τραγούδι με μουσική» ή τσέκαρε «Είναι τραγούδι».",
+      "Πάτα «Μετάτρεψε». Η πρώτη φορά αργεί λίγο γιατί φορτώνει τη μηχανή στην κάρτα."],
+    tips: ["Βήματα 25 για ομιλία, 30–50 για τραγούδι (πιο αργά, καλύτερα).",
+      "CFG 0.7. Στο 0 γίνεται ~1,5× πιο γρήγορο με ελάχιστη διαφορά.",
+      "Σε τραγούδι ο αυτόματος τόνος κλείνει μόνος του για να μη χαλάει η μελωδία· αν το δείγμα είναι άλλου φύλου, βάλε ±12 με το χέρι.",
+      "Χρησιμοποιεί έως 25″ από το δείγμα."],
+  },
+  vevo2: {
+    steps: ["Φτιάξε δείγμα στις Φωνές (10–30″, ίδιο ύφος με αυτό που θες να βγει).",
+      "Στη Μετατροπή διάλεξε το δείγμα και μηχανή Vevo2.",
+      "Ρύθμισε «Πόσο από το δείγμα»: στη 3050 έως 12–15″, σε κάρτα 24 GB έως 30–45″.",
+      "Πάτα «Μετάτρεψε». Είναι η πιο αργή μηχανή: μεγάλα αρχεία τα κόβει σε κομμάτια 20″ μόνο του."],
+    tips: ["Κρατά πιο πιστά ρυθμό, ύφος και συναίσθημα από τις άλλες.",
+      "Βήματα 32· με 16–20 πάει διπλάσια ταχύτητα με λίγη απώλεια.",
+      "Αυτόματος τόνος: ανοιχτός για ομιλία. Αν βάλεις τόνο με το χέρι, μετράει εκείνος.",
+      "«Δεν φτάνει η μνήμη» = μίκρυνε το «Πόσο από το δείγμα».",
+      "Μόνο για μη εμπορική χρήση (άδεια των μοντέλων)."],
+  },
+  soulx: {
+    steps: ["Φτιάξε δείγμα στις Φωνές με τραγούδι του ανθρώπου (10–30″, χωρίς μουσική: τσέκαρε «Έχει μουσική»).",
+      "Στη Μετατροπή διάλεξε το δείγμα, μηχανή SoulX-Singer και «Τραγούδι με μουσική».",
+      "Ρίξε το τραγούδι και πάτα «Μετάτρεψε»: χωρίζει φωνή/μουσική, αλλάζει τη φωνή και τα ξαναενώνει."],
+    tips: ["Μόνο για τραγούδι· για ομιλία πάρε Seed-VC ή Vevo2.",
+      "Αυτόματος τόνος: φέρνει τη μελωδία στο ύψος του δείγματος. Κλείσ' τον και βάλε τόνο με το χέρι αν θες ακριβή τονικότητα.",
+      "Βήματα 32 και CFG 3 είναι οι προεπιλογές του.",
+      "Έχει εκπαιδευτεί κυρίως σε κινέζικα/αγγλικά: στα ελληνικά σύγκρινέ το με το Seed-VC."],
+  },
+};
+function guideHtml(id, open) {
+  const g = ENGINE_GUIDE[id]; if (!g) return "";
+  return `<details class="adv guide"${open ? " open" : ""}><summary>Πώς παίζει</summary>
+    <ol>${g.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    <div class="hint" style="margin-top:8px">Συμβουλές</div><ul>${g.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
 }
 const ENGINE_HINTS = {
   seedvc: "Γρήγορο και ισορροπημένο. Για ομιλία και τραγούδι. Καλό ξεκίνημα.",
   vevo2: "Κρατά πιο πιστά το ύφος και το συναίσθημα. Πιο αργό, θέλει περισσότερη κάρτα.",
   soulx: "Μόνο για τραγούδι. Εκπαιδευμένο κυρίως σε κινέζικα/αγγλικά: στα ελληνικά δοκίμασέ το και σύγκρινε.",
 };
+function renderConvGuide() {
+  const box = $("#conv-guide"); if (!box) return;
+  const id = isRef() ? S.engine : "rvc";
+  if (box.dataset.id === id) return;
+  box.dataset.id = id;
+  box.innerHTML = guideHtml(id).replace("<summary>Πώς παίζει</summary>", `<summary>Πώς παίζει το ${esc(id === "rvc" ? "RVC" : engineName(id))}</summary>`);
+}
 function renderEngineChoice() {
+  renderConvGuide();
   const blk = $("#conv-engine-block"); if (!blk) return;
   blk.style.display = isRef() ? "" : "none";
   $$('[data-opts="conv"], [data-opts="tts"]').forEach((e) => e.style.display = isRef() ? "none" : "");
   if (!isRef()) return;
   const list = S.engines.length ? S.engines : [{ id: "seedvc", name: "Seed-VC" }, { id: "vevo2", name: "Vevo2" }, { id: "soulx", name: "SoulX-Singer" }];
   $("#conv-engine").innerHTML = list.map((e) => `<button data-v="${e.id}" class="${e.id === S.engine ? "on" : ""}">${esc(e.name)}${e.installed === false ? '<span class="tag">δεν υπάρχει</span>' : ""}</button>`).join("");
-  $$("#conv-engine button").forEach((b) => b.onclick = () => { S.engine = b.dataset.v; localStorage.setItem("engine", S.engine); renderEngineChoice(); renderVoicePicks(); });
+  $$("#conv-engine button").forEach((b) => b.onclick = () => { S.engine = b.dataset.v; localStorage.setItem("engine", S.engine); renderEngineChoice(); renderVoicePicks(); renderConvGuide(); });
   const e = list.find((x) => x.id === S.engine);
   $("#conv-engine-hint").innerHTML = esc(ENGINE_HINTS[S.engine] || "") + (e && e.installed === false ? ` <a href="#engines">Εγκατάστησέ το από τις Μηχανές.</a>` : "");
   $("#zs-ref-wrap").style.display = S.engine === "vevo2" ? "" : "none";

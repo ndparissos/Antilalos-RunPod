@@ -64,6 +64,7 @@
         <div class="grow"><h1>Μετατροπή αρχείου</h1><p>Ανέβασε ηχογράφηση ή τραγούδι και άλλαξε τη φωνή.</p></div>
         <div class="voice-pick" data-voice-pick></div>
       </div>
+      <div id="conv-guide"></div>
       <div class="block" id="conv-engine-block" style="display:none">
         <h2>Μηχανή</h2>
         <div class="seg" id="conv-engine"></div>
@@ -121,6 +122,21 @@
         <div class="grow"><h1>Live</h1><p id="live-sub">Μιλάς στο μικρόφωνο και ακούγεσαι με την άλλη φωνή.</p></div>
         <div class="voice-pick" data-voice-pick></div>
       </div>
+      <details class="adv guide"><summary>Πώς παίζει το live</summary>
+        <ol>
+          <li>Διάλεξε φωνή RVC από το κουμπί πάνω δεξιά (το live δουλεύει μόνο με .pth).</li>
+          <li>Στο «Ήχος» διάλεξε μικρόφωνο και έξοδο. Από προεπιλογή ακούς στα ηχεία ή στα ακουστικά σου.</li>
+          <li>Πάτα ▶. Τον τόνο, την ομοιότητα και τις εντάσεις τα αλλάζεις ενώ μιλάς.</li>
+          <li>Για Discord/OBS: έξοδος «CABLE Input» (VB-Audio Virtual Cable) και στο Discord μικρόφωνο «CABLE Output».</li>
+        </ol>
+        <div class="hint" style="margin-top:8px">Συμβουλές</div>
+        <ul>
+          <li>Φόρα ακουστικά, για να μην ξαναπιάνει το μικρόφωνο τη νέα φωνή.</li>
+          <li>Λιγότερη καθυστέρηση: μίκρυνε το «Μέγεθος κομματιού» ώσπου να ακούσεις κοψίματα, και ανέβασέ το λίγο.</li>
+          <li>Θόρυβος ανάμεσα στις φράσεις: άφησε ανοιχτό το VAD ή ανέβασε το «Όριο σιωπής».</li>
+          <li>Στο RunPod άνοιγε πάντα από το https link και διάλεξε datacenter στην Ευρώπη.</li>
+        </ul>
+      </details>
       <div class="block">
         <div class="seg local-only" id="live-mode" style="margin-bottom:16px">
           <button class="on" data-v="browser">Από τον browser</button>

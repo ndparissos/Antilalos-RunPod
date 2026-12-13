@@ -426,3 +426,9 @@ dialog .db { padding: 6px 20px 20px; overflow-y: auto; max-height: calc(80vh - 7
 .pick-group { margin: 14px 0 4px; font-size: 13px; color: var(--dim); }
 .seg button .tag { margin-left: 6px; }
 @media (max-width: 760px) { .ref { grid-template-columns: 40px minmax(0, 1fr); } .ref audio, .ref .acts { grid-column: 2; } .engine { grid-template-columns: 1fr; } .engine .side { align-items: flex-start; flex-direction: row; } }
+
+details.guide { margin: 4px 0 8px; max-width: 760px; background: color-mix(in srgb, var(--in) 4%, transparent); border-color: color-mix(in srgb, var(--in) 25%, var(--line)); }
+details.guide > summary { color: var(--in); }
+details.guide ol, details.guide ul { margin: 6px 0 0; padding-left: 22px; line-height: 1.6; }
+details.guide li { margin: 2px 0; }
+.engine details.guide { margin-top: 12px; }
