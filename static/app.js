@@ -33,7 +33,8 @@ const fmtSecs = (s) => !s ? "" : s < 60 ? `${Math.round(s)}″` : `${Math.floor(
 const fmtSize = (b) => b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(0)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
 function hue(name) { let h = 0; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360; return h; }
 function avatar(name, cls = "") {
-  const ini = (name || "?").trim().split(/\s+/).map((w) => [...w][0]).slice(0, 2).join("").toUpperCase();
+  const words = (name || "?").match(/[\p{L}\p{N}]+/gu) || ["?"];
+  const ini = words.map((w) => [...w][0]).slice(0, 2).join("").toUpperCase();
   return `<span class="avatar ${cls}" style="--h:${hue(name || "")}">${esc(ini)}</span>`;
 }
 function voiceMeta(m) {
