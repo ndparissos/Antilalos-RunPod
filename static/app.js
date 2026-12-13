@@ -366,7 +366,7 @@ function targetBody() {
   return isRef() ? { reference: v.id, engine: S.engine } : { model: v.id };
 }
 
-async function importModels(files) {
+async function importModels(files, name) {
   if (!files.length) return;
   const drop = $("#drop-models"), label = drop.innerHTML;
   await act(null, async () => {
@@ -376,10 +376,35 @@ async function importModels(files) {
         staged.push(await stage(f, (p) => { drop.innerHTML = `<b>Ανέβασμα ${i + 1}/${files.length}: ${esc(f.name)}</b><br>${Math.round(p * 100)}%`; }));
       }
     } finally { drop.innerHTML = label; }
-    const r = await api("/api/models/import-staged", { json: { files: staged } });
+    const r = await api("/api/models/import-staged", { json: { files: staged, name: name || "" } });
     r.warnings.forEach((w) => toast(w, "bad"));
     if (r.added.length) { toast(`Μπήκαν: ${r.added.map((m) => m.name).join(", ")}`, "ok"); await loadModels(); if (r.added.length === 1) setVoice(r.added[0].id); }
+    return r;
   });
+}
+const UP = { pth: null, index: null };
+function renderUpForm() {
+  $("#up-pth").classList.toggle("picked", !!UP.pth);
+  $("#up-index").classList.toggle("picked", !!UP.index);
+  $("#up-pth span").textContent = UP.pth ? `✓ ${UP.pth.name}` : "Μοντέλο .pth";
+  $("#up-index span").textContent = UP.index ? `✓ ${UP.index.name}` : ".index (προαιρετικό)";
+  $("#up-go").disabled = !UP.pth;
+  $("#up-sel").textContent = !UP.pth ? "Διάλεξε το .pth της φωνής και, αν το έχεις, το .index της."
+    : `${fmtSize(UP.pth.size)}${UP.index ? ` + .index ${fmtSize(UP.index.size)}` : " · χωρίς .index (δουλεύει, απλώς μοιάζει λίγο λιγότερο)"}`;
+}
+function initUpForm() {
+  $("#up-pth").onclick = () => pickFiles(".pth,.zip", false, (f) => {
+    UP.pth = f[0] || null;
+    if (UP.pth && !$("#up-name").value) $("#up-name").value = UP.pth.name.replace(/\.(pth|zip)$/i, "").replace(/_\d+e_\d+s$/, "");
+    renderUpForm();
+  });
+  $("#up-index").onclick = () => pickFiles(".index", false, (f) => { UP.index = f[0] || null; renderUpForm(); });
+  $("#up-go").onclick = (e) => act(e.currentTarget, async () => {
+    const files = [UP.pth, UP.index].filter(Boolean);
+    const r = await importModels(files, $("#up-name").value.trim());
+    if (r && r.added.length) { UP.pth = UP.index = null; $("#up-name").value = ""; renderUpForm(); }
+  });
+  renderUpForm();
 }
 
 /* ------------------------------------------------------------------ αρχεία */
@@ -950,6 +975,7 @@ async function init() {
   bindOutputs();
   bindDrop($("#drop-models"), importModels, ".pth,.index,.zip");
   bindDrop($("#drop-refs"), addReference);
+  initUpForm();
   $("#voice-filter").oninput = renderVoices;
   $("#dl-go").onclick = (e) => act(null, async () => { const url = $("#dl-url").value.trim(); if (!url) throw new Error("Βάλε ένα link."); await submitJob(e.target, "/api/models/download", { url }); $("#dl-url").value = ""; });
   $("#scan-go").onclick = (e) => act(e.target, async () => {

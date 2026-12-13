@@ -432,3 +432,10 @@ details.guide > summary { color: var(--in); }
 details.guide ol, details.guide ul { margin: 6px 0 0; padding-left: 22px; line-height: 1.6; }
 details.guide li { margin: 2px 0; }
 .engine details.guide { margin-top: 12px; }
+
+.upform { display: grid; grid-template-columns: minmax(200px, 1fr) auto; gap: 10px 16px; align-items: end; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.upform .upbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.upform .hint { grid-column: 1 / -1; }
+.upform .btn.picked { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 760px) { .upform { grid-template-columns: 1fr; } }
+.upform .btn span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -28,6 +28,16 @@
       <div class="banner hide" id="setup-banner"></div>
       <div class="block">
         <h2>Πρόσθεσε φωνές</h2>
+        <div class="upform">
+          <label class="f"><span>Όνομα φωνής (προαιρετικό)</span><input type="text" id="up-name" placeholder="π.χ. Νίκος τραγούδι"></label>
+          <div class="upbtns">
+            <button class="btn" id="up-pth"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg><span>Μοντέλο .pth</span></button>
+            <button class="btn" id="up-index"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg><span>.index (προαιρετικό)</span></button>
+            <button class="btn go" id="up-go" disabled style="padding:9px 20px;font-size:15px">Ανέβασε</button>
+          </div>
+          <div class="hint" id="up-sel">Διάλεξε το .pth της φωνής και, αν το έχεις, το .index της.</div>
+        </div>
+        <div class="hint" style="margin:14px 0 8px">ή ρίξε τα αρχεία με το ποντίκι (μπορείς και πολλές φωνές μαζί):</div>
         <div class="drop" id="drop-models" tabindex="0" role="button">
           <b>Ρίξε εδώ .pth, .index ή .zip</b><br>ή πάτα για να τα διαλέξεις. Βάλε το .pth και το .index μαζί για να ταιριάξουν μόνα τους.
         </div>
