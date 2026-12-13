@@ -32,6 +32,10 @@ click==8.1.8
 # διαχωρισμός φωνής/μουσικής (μοντέλα Roformer του UVR)
 audio-separator==0.49.1
 
+# ήχος από YouTube (yt-dlp + Deno για τα JavaScript challenges του YouTube)
+yt-dlp[default]>=2026.12.12
+deno>=2.6
+
 # η εφαρμογή
 fastapi>=0.115
 uvicorn[standard]>=0.30

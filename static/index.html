@@ -54,6 +54,7 @@
       <div class="block">
         <h2>Δείγματα φωνής <small>για Seed-VC, Vevo2 και SoulX-Singer, χωρίς εκπαίδευση</small></h2>
         <div class="drop" id="drop-refs" tabindex="0" role="button"><b>Ρίξε εδώ ένα κομμάτι ήχου με τη φωνή που θέλεις</b><br>10–30 δευτερόλεπτα καθαρής φωνής είναι ιδανικά. Μπορεί να είναι και από τραγούδι.</div>
+        <div class="yt" style="margin-top:10px" data-yt="ref"><input type="url" placeholder="ή βάλε link από YouTube (ή άλλο site βίντεο)…" aria-label="Link YouTube"><button class="btn sm">Φέρε τον ήχο</button></div>
         <div class="grid3" style="margin-top:14px">
           <label class="check"><input type="checkbox" id="ref-isolate"><span>Έχει μουσική<small>Κράτα μόνο τη φωνή (διαχωρισμός).</small></span></label>
           <label class="check"><input type="checkbox" id="ref-dereverb"><span>Αφαίρεση reverb</span></label>
@@ -111,6 +112,7 @@
       <div class="block">
         <h2>Αρχεία</h2>
         <div class="drop" data-drop="conv" tabindex="0" role="button"><b>Ρίξε εδώ αρχεία ήχου ή βίντεο</b><br>wav, mp3, flac, m4a, ogg, mp4… Πολλά μαζί γίνονται ένα-ένα.</div>
+        <div class="yt" data-yt="conv"><input type="url" placeholder="ή βάλε link από YouTube (ή άλλο site βίντεο)…" aria-label="Link YouTube"><input type="number" class="yt-t" data-k="start" min="0" step="1" placeholder="από ″" aria-label="Από δευτερόλεπτο"><input type="number" class="yt-t" data-k="end" min="0" step="1" placeholder="έως ″" aria-label="Έως δευτερόλεπτο"><button class="btn sm">Φέρε τον ήχο</button></div>
         <div class="files" data-files="conv"></div>
       </div>
       <div class="block">
@@ -281,6 +283,7 @@
       </div>
       <div class="block">
         <div class="drop" data-drop="sep" tabindex="0" role="button"><b>Ρίξε εδώ τραγούδια</b><br>ή πάτα για να τα διαλέξεις</div>
+        <div class="yt" data-yt="sep"><input type="url" placeholder="ή βάλε link από YouTube (ή άλλο site βίντεο)…" aria-label="Link YouTube"><input type="number" class="yt-t" data-k="start" min="0" step="1" placeholder="από ″" aria-label="Από δευτερόλεπτο"><input type="number" class="yt-t" data-k="end" min="0" step="1" placeholder="έως ″" aria-label="Έως δευτερόλεπτο"><button class="btn sm">Φέρε τον ήχο</button></div>
         <div class="files" data-files="sep"></div>
       </div>
       <div class="block">
@@ -323,6 +326,7 @@
           <label class="f"><span>Dataset</span><select id="tr-dataset"></select></label>
         </div>
         <div class="drop" data-drop="ds" tabindex="0" role="button" style="margin-top:14px"><b>Ρίξε εδώ τις ηχογραφήσεις της φωνής</b><br>wav/mp3/flac ή ένα .zip. Μόνο η φωνή, χωρίς μουσική (αν έχει, πέρασέ τες πρώτα από τον Διαχωρισμό).</div>
+        <div class="yt" style="margin-top:10px" data-yt="ds"><input type="url" placeholder="ή βάλε link από YouTube (ή άλλο site βίντεο)…" aria-label="Link YouTube"><input type="number" class="yt-t" data-k="start" min="0" step="1" placeholder="από ″" aria-label="Από δευτερόλεπτο"><input type="number" class="yt-t" data-k="end" min="0" step="1" placeholder="έως ″" aria-label="Έως δευτερόλεπτο"><button class="btn sm">Φέρε τον ήχο</button></div>
         <div class="hint" id="ds-info" style="margin-top:10px"></div>
         <label class="f local-only" style="margin-top:14px"><span>Ή φάκελος στον υπολογιστή σου (χωρίς ανέβασμα)</span><input type="text" id="tr-dspath" placeholder="π.χ. D:\Ηχογραφήσεις\Νίκος"></label>
       </div>
@@ -495,6 +499,17 @@
         </div>
         <label class="check local-only" style="margin-top:14px"><input type="checkbox" id="set-browser"><span>Άνοιγμα browser στην εκκίνηση</span></label>
         <div class="row" style="margin-top:16px"><button class="btn" id="set-save">Αποθήκευση</button></div>
+      </div>
+      <div class="block">
+        <h2>YouTube</h2>
+        <p class="hint" id="yt-status">…</p>
+        <p class="hint" style="margin-top:8px">Αν το YouTube γράφει «επιβεβαίωσε ότι δεν είσαι bot» (συμβαίνει συχνά στο RunPod), βάλε cookies από τον browser σου: με την επέκταση «Get cookies.txt LOCALLY» στο Chrome ή στο Firefox, ανοιχτό το youtube.com, κατέβασε το <code>cookies.txt</code> και ανέβασέ το εδώ. Τα cookies μένουν μόνο στον φάκελο της εφαρμογής.</p>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+          <button class="btn sm" id="yt-cookies">Ανέβασε cookies.txt</button>
+          <button class="btn sm ghost danger" id="yt-cookies-del">Σβήσε τα cookies</button>
+          <button class="btn sm ghost" id="yt-update">Ενημέρωσε το yt-dlp</button>
+        </div>
+        <p class="hint" style="margin-top:10px">Χρησιμοποίησε μόνο βίντεο που έχεις δικαίωμα να επεξεργαστείς.</p>
       </div>
       <div class="block">
         <h2>Σύστημα</h2>

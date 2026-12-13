@@ -589,6 +589,60 @@ def train_defaults():
 
 
 # ------------------------------------------------------------------ pretrained & embedders
+# ------------------------------------------------------------------ YouTube
+@app.post("/api/youtube")
+async def youtube_fetch(req: Request):
+    from . import youtube
+
+    body = await req.json()
+    if not (body.get("url") or "").strip():
+        raise HTTPException(400, "Βάλε link.")
+    t = body.get("target", "upload")
+    if t == "dataset":
+        body["dataset"] = library.safe_name(body.get("dataset") or "")
+        if not body["dataset"]:
+            raise HTTPException(400, "Δώσε πρώτα όνομα στη φωνή.")
+    titles = {"upload": "YouTube", "dataset": f"YouTube → dataset {body.get('dataset', '')}", "reference": "YouTube → δείγμα"}
+    return jobs.submit("youtube", titles.get(t, "YouTube"), youtube.run_fetch, body, lane="io")
+
+
+@app.get("/api/youtube/status")
+def youtube_status():
+    from . import youtube
+
+    return youtube.status()
+
+
+@app.post("/api/youtube/cookies")
+async def youtube_cookies(req: Request):
+    from . import youtube
+
+    body = await req.json()
+    tmp, files = _staged([body])
+    try:
+        youtube.set_cookies(files[0])
+        return youtube.status()
+    except RuntimeError as e:
+        raise HTTPException(400, str(e)) from None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@app.delete("/api/youtube/cookies")
+def youtube_cookies_delete():
+    from . import youtube
+
+    youtube.clear_cookies()
+    return youtube.status()
+
+
+@app.post("/api/youtube/update")
+def youtube_update():
+    from . import youtube
+
+    return jobs.submit("update", "Ενημέρωση yt-dlp", youtube.run_update, {}, lane="io")
+
+
 @app.get("/api/pretrained")
 def pretrained_list():
     return training.pretrained_list()

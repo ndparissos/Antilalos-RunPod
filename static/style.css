@@ -465,3 +465,8 @@ details.adv-block:not([open]) > summary::after { margin-bottom: 0; }
 .weights { width: 100%; font-size: 14px; border-collapse: collapse; }
 .weights td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .weights td:last-child { text-align: right; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- YouTube */
+.yt { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.yt input[type=url] { flex: 1 1 280px; min-width: 0; }
+.yt .yt-t { width: 84px; }

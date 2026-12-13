@@ -988,7 +988,7 @@ async function loadTraining(soft) {
           ${p.epochs ? `<button class="btn sm" data-pub="${esc(p.name)}">${p.in_library ? "Ενημέρωσε στη βιβλιοθήκη" : "Βάλε στη βιβλιοθήκη"}</button>` : ""}
           <button class="btn sm ghost" data-load="${esc(p.name)}" title="Φέρνει τις ρυθμίσεις αυτής της εκπαίδευσης στη φόρμα">Ρυθμίσεις</button>
           ${p.extracted ? `<button class="btn sm ghost" data-cont="${esc(p.name)}">Συνέχισε</button>` : ""}
-          ${p.has_curves || p.weights.length ? `<button class="btn sm ghost" data-open="${esc(p.name)}">Καμπύλες και epochs</button>` : ""}
+          ${p.has_curves || p.weights.length ? `<button class="btn sm ghost" data-curves="${esc(p.name)}">Καμπύλες και epochs</button>` : ""}
           <button class="btn sm ghost danger" data-delp="${esc(p.name)}">Σβήσε</button>
         </div>
       </div>
@@ -1003,7 +1003,7 @@ async function loadTraining(soft) {
     $("#main").scrollTop = 0; toast("Βάλε συνολικά epochs (περισσότερα από πριν) και πάτα «Συνέχισε».");
   }));
   $$("[data-load]").forEach((b) => b.onclick = () => act(b, async () => { await loadTrainSettings(b.dataset.load); $("#main").scrollTop = 0; toast("Οι ρυθμίσεις μπήκαν στη φόρμα", "ok"); }));
-  $$("[data-open]").forEach((b) => b.onclick = () => act(b, () => toggleProject(b.dataset.open)));
+  $$("[data-curves]").forEach((b) => b.onclick = () => act(b, () => toggleProject(b.dataset.curves)));
   for (const n of S.openProjects || []) if (pr.some((p) => p.name === n)) toggleProject(n, true);
 }
 const TR_FIELDS = {
@@ -1211,6 +1211,62 @@ function initTrain() {
 }
 
 /* ------------------------------------------------------------------ ρυθμίσεις */
+/* ------------------------------------------------------------------ YouTube */
+async function waitJob(id) {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const j = await api(`/api/jobs/${id}`);
+    if (j.status === "done") return j;
+    if (j.status === "error") throw new Error(j.error || "Απέτυχε");
+    if (j.status === "cancelled") throw new Error("Ακυρώθηκε");
+  }
+}
+function initYouTube() {
+  $$("[data-yt]").forEach((box) => {
+    const key = box.dataset.yt, input = $("input[type=url]", box), btn = $("button", box);
+    const go = () => act(null, async () => {
+      const url = input.value.trim();
+      if (!url) throw new Error("Βάλε ένα link από YouTube.");
+      const body = { url, target: { conv: "upload", sep: "upload", ds: "dataset", ref: "reference" }[key] };
+      $$(".yt-t", box).forEach((t) => { if (t.value) body[t.dataset.k] = +t.value; });
+      if (key === "ds") { body.dataset = dsName(); if (!body.dataset) throw new Error("Δώσε πρώτα όνομα στη φωνή."); }
+      if (key === "ref") Object.assign(body, { isolate: $("#ref-isolate").checked, dereverb: $("#ref-dereverb").checked, start: +$("#ref-start").value || 0, end: +$("#ref-end").value || 0 });
+      const j = await submitJob(null, "/api/youtube", body);
+      if (!j) return;
+      btn.disabled = true; btn.textContent = "Κατεβαίνει…";
+      try {
+        const done = await waitJob(j.id);
+        input.value = ""; $$(".yt-t", box).forEach((t) => t.value = "");
+        if (key === "conv" || key === "sep") {
+          const up = done.result.upload;
+          S.files[key] = S.files[key] || [];
+          S.files[key].push({ ...up, progress: 1 });
+          renderFiles(key);
+          toast(`«${done.result.title}» έτοιμο`, "ok");
+        } else if (key === "ds") {
+          await loadTraining(); $("#tr-dataset").value = done.result.dataset.name; dsInfo();
+          toast(`Μπήκε στο dataset: «${done.result.title}»`, "ok");
+        } else { await loadModels(); toast("Το δείγμα είναι έτοιμο", "ok"); }
+      } finally { btn.disabled = false; btn.textContent = "Φέρε τον ήχο"; }
+    });
+    btn.onclick = go;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  });
+  const showStatus = (st) => {
+    $("#yt-status").textContent = st.version
+      ? `yt-dlp ${st.version} · Deno ${st.deno ? "εντάξει" : "λείπει (μερικά βίντεο μπορεί να μην κατεβαίνουν)"} · cookies: ${st.cookies ? "ναι" : "όχι"}`
+      : "Το yt-dlp δεν είναι εγκατεστημένο: κάνε update.bat ή πάτα «Ενημέρωσε το yt-dlp».";
+    $("#yt-cookies-del").style.display = st.cookies ? "" : "none";
+  };
+  api("/api/youtube/status").then(showStatus).catch(() => {});
+  $("#yt-cookies").onclick = (e) => pickFiles(".txt", false, (fs) => act(e.target, async () => {
+    const st = await stage(fs[0]);
+    showStatus(await api("/api/youtube/cookies", { json: st }));
+    toast("Τα cookies μπήκαν", "ok");
+  }));
+  $("#yt-cookies-del").onclick = (e) => act(e.target, async () => showStatus(await api("/api/youtube/cookies", { method: "DELETE" })));
+  $("#yt-update").onclick = (e) => submitJob(e.target, "/api/youtube/update", {});
+}
 function initSettings() {
   $("#set-save").onclick = (e) => act(e.target, async () => {
     S.state.settings = await api("/api/settings", { method: "PUT", json: {
@@ -1244,7 +1300,7 @@ async function init() {
   };
   $("#jobs-open").onclick = () => $("#jobs").classList.add("open");
   $("#jobs-close").onclick = () => $("#jobs").classList.remove("open");
-  initConvert(); initVevo(); initLive(); initTts(); initSeparate(); initTrain(); initTools(); initSettings();
+  initConvert(); initVevo(); initYouTube(); initLive(); initTts(); initSeparate(); initTrain(); initTools(); initSettings();
   await loadEngines();
   await loadModels();
   await pollJobs(true);
