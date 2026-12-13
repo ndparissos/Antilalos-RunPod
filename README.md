@@ -47,3 +47,10 @@
   Σε κάρτα σαν τη 4090 το Seed-VC δουλεύει άνετα με 10 βήματα.
 
 Τι άλλαξε σε κάθε έκδοση: **CHANGELOG.md**.
+
+## YouTube
+
+Σε Μετατροπή, Διαχωρισμό, δείγματα και dataset μπορείς να βάλεις link από YouTube αντί για αρχείο.
+Το YouTube συχνά ζητά «επιβεβαίωσε ότι δεν είσαι bot» από servers όπως το RunPod: τότε ανέβασε
+`cookies.txt` από τον browser σου στις Ρυθμίσεις → YouTube (με την επέκταση «Get cookies.txt LOCALLY»).
+Τα cookies μένουν στο `/workspace/antilalos`.
