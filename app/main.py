@@ -549,7 +549,108 @@ async def train(req: Request):
 @app.post("/api/train/{name}/publish")
 async def train_publish(name: str, req: Request):
     body = await req.json() if (await req.body()) else {}
-    return training.publish(name, body.get("weight"))
+    return training.publish(name, body.get("weight"), body.get("as_name") or None)
+
+
+@app.post("/api/train/{name}/steps")
+async def train_steps(name: str, req: Request):
+    """Ένα ή περισσότερα βήματα μόνα τους (π.χ. μόνο index), με τις ρυθμίσεις της φόρμας."""
+    body = await req.json()
+    body["name"] = library.safe_name(name)
+    if not body.get("steps"):
+        raise HTTPException(400, "Διάλεξε βήμα.")
+    if jobs.busy("train"):
+        raise HTTPException(400, "Τρέχει ήδη μια εκπαίδευση. Περίμενε να τελειώσει ή ακύρωσέ την.")
+    names = {"preprocess": "προεπεξεργασία", "extract": "εξαγωγή", "train": "εκπαίδευση", "index": "index"}
+    t = " + ".join(names.get(x, x) for x in body["steps"] if x in names)
+    return jobs.submit("train", f"{body['name']}: {t}", training.run_train, body, lane="train")
+
+
+@app.get("/api/train/{name}/curves")
+def train_curves(name: str):
+    return training.curves(name)
+
+
+@app.get("/api/train/{name}/sample/{step}")
+def train_sample(name: str, step: int):
+    from fastapi.responses import Response
+
+    return Response(training.sample_wav(name, step), media_type="audio/wav")
+
+
+@app.get("/api/train/{name}/settings")
+def train_settings(name: str):
+    return training.saved_settings(name)
+
+
+@app.get("/api/train/defaults")
+def train_defaults():
+    return {"defaults": training.DEFAULTS, "rates": training.RATES}
+
+
+# ------------------------------------------------------------------ pretrained & embedders
+@app.get("/api/pretrained")
+def pretrained_list():
+    return training.pretrained_list()
+
+
+@app.post("/api/pretrained/staged")
+async def pretrained_staged(req: Request):
+    body = await req.json()
+    name = library.safe_name(body.get("name") or "")
+    if not name:
+        raise HTTPException(400, "Δώσε όνομα.")
+    items = body.get("files") or []
+    tmp, files = _staged(items)
+    try:
+        d = training.PRETRAINED / name
+        d.mkdir(parents=True, exist_ok=True)
+        for it, f in zip(items, files):
+            kind = (it.get("kind") or "").upper()
+            if kind not in ("G", "D"):
+                n = f.name.upper()
+                kind = "D" if n.startswith("D") or "_D" in n or "D_" in n else "G"
+            shutil.move(str(f), d / f"{kind}.pth")
+        return training.finish_pretrained(name, body)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@app.post("/api/pretrained/download")
+async def pretrained_download(req: Request):
+    body = await req.json()
+    if not (body.get("name") and body.get("g_url") and body.get("d_url")):
+        raise HTTPException(400, "Δώσε όνομα και τα δύο links (G και D).")
+    return jobs.submit("download", f"Pretrained: {body['name']}", training.run_add_pretrained, body, lane="io")
+
+
+@app.delete("/api/pretrained/{pid}")
+def pretrained_delete(pid: str):
+    training.delete_pretrained(pid)
+    return {"ok": True}
+
+
+@app.get("/api/embedders/custom")
+def embedders_custom():
+    return training.embedders_list()
+
+
+@app.post("/api/embedders/custom/staged")
+async def embedders_custom_add(req: Request):
+    body = await req.json()
+    if not (body.get("name") or "").strip():
+        raise HTTPException(400, "Δώσε όνομα στον embedder.")
+    tmp, files = _staged(body.get("files") or [])
+    try:
+        return training.add_embedder(body["name"], files)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@app.delete("/api/embedders/custom/{eid}")
+def embedders_custom_delete(eid: str):
+    training.delete_embedder(eid)
+    return {"ok": True}
 
 
 @app.delete("/api/train/{name}")

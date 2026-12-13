@@ -107,6 +107,19 @@ def converter():
         return _vc
 
 
+def embedder_args(name: str | None) -> tuple[str, str | None]:
+    """Όνομα embedder (ή φάκελος δικού σου embedder) -> (embedder_model, embedder_model_custom)."""
+    from .paths import EMBEDDERS as EMB_DIR
+
+    name = name or "contentvec"
+    if name in EMBEDDERS:
+        return name, None
+    for cand in (Path(name), EMB_DIR / Path(name).name):
+        if cand.is_dir() and (cand / "pytorch_model.bin").exists():
+            return "custom", str(cand)
+    return "contentvec", None
+
+
 def convert_file(src: Path, dst_wav: Path, model: dict, o: dict) -> Path:
     """Μετατροπή ενός WAV με φωνή από τη βιβλιοθήκη. Επιστρέφει WAV."""
     vc = converter()
@@ -124,8 +137,7 @@ def convert_file(src: Path, dst_wav: Path, model: dict, o: dict) -> Path:
         formant_timbre=float(o.get("formant_timbre", 1.0)),
         cleanup_mode=o.get("cleanup_mode", "off"), cleanup_strength=float(o.get("cleanup_strength", 12)),
     )
-    if kw["embedder_model"] not in EMBEDDERS:
-        kw["embedder_model"] = "contentvec"
+    kw["embedder_model"], kw["embedder_model_custom"] = embedder_args(kw["embedder_model"])
     vc.convert_audio(**kw)
     if not dst_wav.exists():
         raise RuntimeError("Η μετατροπή δεν έβγαλε αρχείο. Δες το log για λεπτομέρειες.")

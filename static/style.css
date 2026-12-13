@@ -439,3 +439,29 @@ details.guide li { margin: 2px 0; }
 .upform .btn.picked { border-color: var(--ok); color: var(--ok); }
 @media (max-width: 760px) { .upform { grid-template-columns: 1fr; } }
 .upform .btn span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- εκπαίδευση */
+details.adv-block > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+details.adv-block > summary::-webkit-details-marker { display: none; }
+details.adv-block > summary h2 { margin: 0 0 14px; font-size: 17px; font-weight: 650; }
+details.adv-block:not([open]) > summary h2 { margin-bottom: 0; }
+details.adv-block > summary::after { content: "+"; color: var(--dim); font-size: 20px; margin: 0 0 14px auto; }
+details.adv-block[open] > summary::after { content: "−"; }
+details.adv-block:not([open]) > summary::after { margin-bottom: 0; }
+.proj { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; margin-bottom: 14px; background: var(--panel); }
+.proj-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.proj-head .nm { font-weight: 650; font-size: 17px; }
+.proj-head .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.proj-body { margin-top: 14px; display: grid; gap: 16px; }
+.curve-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.curve-tabs button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.curve-tabs button.on { color: var(--text); border-color: var(--in); background: color-mix(in srgb, var(--in) 12%, transparent); }
+.curve { width: 100%; height: 220px; display: block; }
+.curve .grid line { stroke: rgba(255,255,255,.07); }
+.curve text { fill: var(--dim); font-size: 11px; font-family: inherit; }
+.samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; }
+.samples > div { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.samples audio { flex: 1; min-width: 0; height: 32px; }
+.weights { width: 100%; font-size: 14px; border-collapse: collapse; }
+.weights td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.weights td:last-child { text-align: right; white-space: nowrap; }

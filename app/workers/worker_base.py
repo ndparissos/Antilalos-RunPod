@@ -48,6 +48,8 @@ def serve(handlers: dict):
                 msg = "Δεν φτάνει η μνήμη της κάρτας (VRAM). Δοκίμασε μικρότερο δείγμα ή μικρότερο αρχείο."
             send(id=rid, event="error", message=msg)
         finally:
+            if req.get("cmd") in ("rt_process", "rt_config", "ping"):
+                continue                # στο live κάθε μπλοκ μετράει: όχι empty_cache
             try:
                 import torch
 

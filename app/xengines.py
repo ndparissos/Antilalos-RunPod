@@ -37,7 +37,7 @@ ENGINES = {
                  "descript-audio-codec==1.0.0", "pydub==0.25.1", "transformers==4.46.3", "soundfile==0.12.1",
                  "numpy==1.26.4", "hydra-core==1.3.2", "pyyaml", "python-dotenv", "accelerate"],
         "desc": "Μιμείται μια φωνή από δείγμα 5–30 δευτερολέπτων, χωρίς εκπαίδευση. Για ομιλία και τραγούδι.",
-        "good_for": ["voice", "song"],
+        "good_for": ["voice", "song", "live"],
         "size": "~6 GB", "vram": "4 GB+",
         "license": "GPL-3.0",
     },
@@ -69,6 +69,20 @@ ENGINES = {
                 "Εκπαιδευμένο κυρίως σε κινέζικα και αγγλικά.",
         "good_for": ["song"],
         "size": "~7 GB", "vram": "4 GB+",
+        "license": "Apache-2.0",
+    },
+    "meanvc2": {
+        "name": "MeanVC2",
+        "repo": "ASLP-lab/MeanVC2",
+        "commit": "13acf84c1bf135ea5edad9c245b345289b06b33e",
+        "worker": "meanvc2_worker.py",
+        "reqs": ["einops==0.8.0", "x-transformers==2.2.11", "safetensors", "soundfile", "librosa==0.10.2", "soxr",
+                 "numpy==1.26.4", "scipy", "huggingface-hub>=0.25", "s3prl==0.4.18", "omegaconf", "requests",
+                 "gdown"],
+        "desc": "Φτιαγμένο για live: πολύ μικρή καθυστέρηση (γύρω στα 110–200 ms) και τρέχει ακόμα και χωρίς κάρτα. "
+                "Μιμείται φωνή από δείγμα. Μόνο ομιλία, ήχος 16 kHz.",
+        "good_for": ["voice", "live"],
+        "size": "~6 GB", "vram": "2 GB+ ή επεξεργαστής",
         "license": "Apache-2.0",
     },
 }
@@ -215,6 +229,7 @@ class Worker:
         self.last = time.time()
         self.lock = threading.Lock()
         self.seq = 0
+        self.pinned = False          # το χρησιμοποιεί το live: δεν το σκοτώνει κανείς
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -327,7 +342,7 @@ _wlock = threading.Lock()
 def worker(eid: str) -> Worker:
     with _wlock:
         for other, w in list(_workers.items()):      # μία μηχανή στην κάρτα κάθε φορά
-            if other != eid and w.alive() and not w.lock.locked():
+            if other != eid and w.alive() and not w.lock.locked() and not w.pinned:
                 w.kill()
         if eid not in _workers:
             _workers[eid] = Worker(eid)
@@ -342,7 +357,7 @@ def stop(eid: str):
 
 def unload_all():
     for w in list(_workers.values()):
-        if not w.lock.locked():
+        if not w.lock.locked() and not w.pinned:
             w.kill()
 
 
@@ -350,7 +365,7 @@ def _idle_reaper():
     while True:
         time.sleep(30)
         for w in list(_workers.values()):
-            if w.alive() and not w.lock.locked() and time.time() - w.last > IDLE_SECONDS:
+            if w.alive() and not w.lock.locked() and not w.pinned and time.time() - w.last > IDLE_SECONDS:
                 w.kill()
 
 
@@ -358,6 +373,9 @@ threading.Thread(target=_idle_reaper, daemon=True).start()
 
 
 def convert(eid: str, src: Path, ref: Path, out: Path, o: dict, jid: str | None, singing: bool) -> Path:
+    w = _workers.get(eid)
+    if w is not None and w.pinned:
+        raise RuntimeError(f"Το {ENGINES[eid]['name']} το χρησιμοποιεί αυτή τη στιγμή το Live. Σταμάτα πρώτα το Live.")
     if not installed(eid):
         raise RuntimeError(f"Η μηχανή {ENGINES[eid]['name']} δεν είναι εγκατεστημένη. Πήγαινε στις «Μηχανές».")
     from .engine import free_memory

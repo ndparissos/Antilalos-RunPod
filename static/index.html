@@ -80,7 +80,7 @@
         <div class="seg" id="conv-engine"></div>
         <p class="hint" id="conv-engine-hint" style="margin:10px 0 0"></p>
         <div class="grid3" style="margin-top:14px">
-          <label class="f"><span>Βήματα (ποιότητα/ταχύτητα) <output data-for="zs-steps"></output></span><input type="range" id="zs-steps" min="4" max="64" step="1" value="30"></label>
+          <label class="f"><span>Βήματα (ποιότητα/ταχύτητα) <output data-for="zs-steps"></output></span><input type="range" id="zs-steps" min="1" max="64" step="1" value="30"></label>
           <label class="f"><span>CFG <output data-for="zs-cfg"></output></span><input type="range" id="zs-cfg" min="0" max="5" step="0.1" value="0.7"></label>
           <label class="f" id="zs-ref-wrap"><span>Πόσο από το δείγμα (″) <output data-for="zs-ref"></output></span><input type="range" id="zs-ref" min="5" max="45" step="1" value="15"></label>
         </div>
@@ -134,7 +134,7 @@
       </div>
       <details class="adv guide"><summary>Πώς παίζει το live</summary>
         <ol>
-          <li>Διάλεξε φωνή RVC από το κουμπί πάνω δεξιά (το live δουλεύει μόνο με .pth).</li>
+          <li>Διάλεξε φωνή από το κουμπί πάνω δεξιά: μια φωνή RVC (.pth) ή ένα δείγμα. Με δείγμα το live γίνεται με Seed-VC ή MeanVC2, χωρίς εκπαίδευση.</li>
           <li>Στο «Ήχος» διάλεξε μικρόφωνο και έξοδο. Από προεπιλογή ακούς στα ηχεία ή στα ακουστικά σου.</li>
           <li>Πάτα ▶. Τον τόνο, την ομοιότητα και τις εντάσεις τα αλλάζεις ενώ μιλάς.</li>
           <li>Για Discord/OBS: έξοδος «CABLE Input» (VB-Audio Virtual Cable) και στο Discord μικρόφωνο «CABLE Output».</li>
@@ -143,6 +143,7 @@
         <ul>
           <li>Φόρα ακουστικά, για να μην ξαναπιάνει το μικρόφωνο τη νέα φωνή.</li>
           <li>Λιγότερη καθυστέρηση: μίκρυνε το «Μέγεθος κομματιού» ώσπου να ακούσεις κοψίματα, και ανέβασέ το λίγο.</li>
+          <li>Πιο γρήγορο: RVC (150–300 ms). Seed-VC: γύρω στα 400–500 ms, θέλει καλή κάρτα. MeanVC2: γύρω στα 110–200 ms, αλλά ο ήχος είναι 16 kHz.</li>
           <li>Θόρυβος ανάμεσα στις φράσεις: άφησε ανοιχτό το VAD ή ανέβασε το «Όριο σιωπής».</li>
           <li>Στο RunPod άνοιγε πάντα από το https link και διάλεξε datacenter στην Ευρώπη.</li>
         </ul>
@@ -188,22 +189,44 @@
         </div>
         <div class="row" style="margin-top:12px"><button class="btn sm" id="dv-refresh">Ανανέωση συσκευών</button><label class="check"><input type="checkbox" id="dv-excl"><span>WASAPI exclusive (λιγότερη καθυστέρηση)</span></label></div>
       </div>
+      <div class="block" id="lv-zs" style="display:none">
+        <h2>Live με δείγμα</h2>
+        <div class="seg" id="lv-zs-engine" style="margin-bottom:14px">
+          <button class="on" data-v="seedvc">Seed-VC</button>
+          <button data-v="meanvc2">MeanVC2</button>
+        </div>
+        <p class="hint" id="lv-zs-note"></p>
+        <div class="grid3" data-zs="seedvc" style="margin-top:12px">
+          <label class="f"><span>Βήματα <output data-for="lv-steps"></output></span><input type="range" id="lv-steps" min="2" max="30" step="1" value="8"></label>
+          <label class="f"><span>CFG <output data-for="lv-cfg"></output></span><input type="range" id="lv-cfg" min="0" max="1" step="0.05" value="0.7"></label>
+          <label class="f"><span>Μήκος δείγματος (s) <output data-for="lv-prompt"></output></span><input type="range" id="lv-prompt" min="1" max="10" step="0.5" value="3"></label>
+          <label class="f"><span>Μέγεθος κομματιού (ms) <output data-for="lv-sblock"></output></span><input type="range" id="lv-sblock" min="80" max="1000" step="10" value="180"></label>
+          <label class="f"><span>Crossfade (s) <output data-for="lv-sxfade"></output></span><input type="range" id="lv-sxfade" min="0.02" max="0.08" step="0.02" value="0.04"></label>
+          <label class="f"><span>Αριστερό πλαίσιο (s) <output data-for="lv-sce"></output></span><input type="range" id="lv-sce" min="0.5" max="5" step="0.1" value="2.5"></label>
+        </div>
+        <div class="grid3" data-zs="meanvc2" style="margin-top:12px;display:none">
+          <label class="f"><span>Μοντέλο</span><select id="lv-mvchunk"><option value="120ms">120 ms (καλύτερη ποιότητα)</option><option value="40ms">40 ms (λιγότερη καθυστέρηση)</option></select></label>
+          <label class="f"><span>Βήματα <output data-for="lv-mvsteps"></output></span><input type="range" id="lv-mvsteps" min="1" max="4" step="1" value="2"></label>
+          <label class="f"><span>Μέγεθος κομματιού (ms) <output data-for="lv-mvblock"></output></span><input type="range" id="lv-mvblock" min="40" max="320" step="40" value="160"></label>
+        </div>
+        <p class="hint" style="margin-top:10px">Οι αλλαγές στα βήματα, το CFG και το μήκος δείγματος ισχύουν αμέσως. Το μέγεθος κομματιού και το μοντέλο ισχύουν στο επόμενο ξεκίνημα.</p>
+      </div>
       <div class="block">
         <h2>Φωνή <small>αλλάζουν ενώ μιλάς</small></h2>
-        <div data-pitch="live"></div>
+        <div data-pitch="live" data-rvc-only></div>
         <div class="grid3" style="margin-top:18px">
-          <label class="f"><span>Ομοιότητα (index) <output data-for="lv-index"></output></span><input type="range" id="lv-index" min="0" max="1" step="0.05" value="0.5"></label>
-          <label class="f"><span>Προστασία συμφώνων <output data-for="lv-protect"></output></span><input type="range" id="lv-protect" min="0" max="0.5" step="0.01" value="0.33"></label>
+          <label class="f" data-rvc-only><span>Ομοιότητα (index) <output data-for="lv-index"></output></span><input type="range" id="lv-index" min="0" max="1" step="0.05" value="0.5"></label>
+          <label class="f" data-rvc-only><span>Προστασία συμφώνων <output data-for="lv-protect"></output></span><input type="range" id="lv-protect" min="0" max="0.5" step="0.01" value="0.33"></label>
           <label class="f"><span>Ένταση μικροφώνου <output data-for="lv-gain"></output></span><input type="range" id="lv-gain" min="0" max="200" step="5" value="100"></label>
           <label class="f"><span>Ένταση εξόδου <output data-for="lv-outgain"></output></span><input type="range" id="lv-outgain" min="0" max="200" step="5" value="100"></label>
           <label class="f"><span>Όριο σιωπής (dB) <output data-for="lv-silence"></output></span><input type="range" id="lv-silence" min="-90" max="-20" step="1" value="-55"></label>
-          <label class="f"><span>Ακολουθία έντασης <output data-for="lv-env"></output></span><input type="range" id="lv-env" min="0" max="1" step="0.05" value="1"></label>
+          <label class="f" data-rvc-only><span>Ακολουθία έντασης <output data-for="lv-env"></output></span><input type="range" id="lv-env" min="0" max="1" step="0.05" value="1"></label>
         </div>
-        <div class="grid2" style="margin-top:16px">
+        <div class="grid2" style="margin-top:16px" data-rvc-only>
           <label class="check"><input type="checkbox" id="lv-vad" checked><span>Σίγαση όταν δεν μιλάς (VAD)<small>Κόβει τον θόρυβο ανάμεσα στις φράσεις.</small></span></label>
           <label class="check"><input type="checkbox" id="lv-autotune"><span>Autotune</span></label>
         </div>
-        <details class="adv">
+        <details class="adv" data-rvc-only>
           <summary>Καθυστέρηση και ποιότητα</summary>
           <div class="grid3">
             <label class="f"><span>Μέγεθος κομματιού (ms) <output data-for="lv-chunk"></output></span><input type="range" id="lv-chunk" min="80" max="1000" step="10" value="250"></label>
@@ -263,8 +286,24 @@
     <!-- =================================================== ΕΚΠΑΙΔΕΥΣΗ -->
     <section class="page" data-page="train">
       <div class="page-head">
-        <div class="grow"><h1>Εκπαίδευση</h1><p>Φτιάξε δική σου φωνή από 10–30 λεπτά καθαρής ηχογράφησης.</p></div>
+        <div class="grow"><h1>Εκπαίδευση</h1><p>Φτιάξε δική σου φωνή RVC από 10–30 λεπτά καθαρής ηχογράφησης. Έχει όλες τις ρυθμίσεις του RVC, με έτοιμες προτεινόμενες τιμές.</p></div>
       </div>
+      <details class="adv guide"><summary>Πώς παίζει η εκπαίδευση</summary>
+        <ol>
+          <li>Δώσε όνομα και ρίξε τις ηχογραφήσεις: μόνο η φωνή, χωρίς μουσική και θόρυβο. Ιδανικά 10–30 λεπτά.</li>
+          <li>Άφησε τις βασικές ρυθμίσεις όπως είναι (40k, HiFi-GAN, rmvpe, pretrained) και διάλεξε epochs: 200–400 φτάνουν τις περισσότερες φορές.</li>
+          <li>Πάτα «Ξεκίνα εκπαίδευση». Τρέχουν μόνα τους τα 4 βήματα: προεπεξεργασία, εξαγωγή, εκπαίδευση, index. Στο τέλος η φωνή μπαίνει στη βιβλιοθήκη.</li>
+          <li>Στις «Εκπαιδεύσεις» βλέπεις τις καμπύλες και ακούς δείγμα κάθε φορά που αποθηκεύει. Αν ένα παλιότερο epoch ακούγεται καλύτερα, βάλ' το στη βιβλιοθήκη ως ξεχωριστή φωνή.</li>
+        </ol>
+        <div class="hint" style="margin-top:8px">Συμβουλές</div>
+        <ul>
+          <li>Batch: 4–6 για κάρτα 8 GB (RTX 3050), 8–12 για 12–16 GB, 16–24 για 24 GB και πάνω. «Δεν φτάνει η μνήμη» = μικρότερο batch ή «Checkpointing».</li>
+          <li>Υπερεκπαίδευση: αν το «loss/g/mel» σταματά να πέφτει και ανεβαίνει, η φωνή αρχίζει να «τρίζει». Η «Ανίχνευση υπερεκπαίδευσης» σταματά μόνη της.</li>
+          <li>«Συνέχισε» σε μια εκπαίδευση: βάλε περισσότερα συνολικά epochs από πριν. Συνεχίζει από το τελευταίο checkpoint.</li>
+          <li>Τα κουμπιά «Μόνο …» τρέχουν ένα βήμα, όπως τα ξεχωριστά κουμπιά του αρχικού RVC. Χρήσιμο π.χ. για να ξαναφτιάξεις μόνο το index.</li>
+        </ul>
+      </details>
+
       <div class="block">
         <h2>1. Όνομα και dataset</h2>
         <div class="grid2">
@@ -273,36 +312,125 @@
         </div>
         <div class="drop" data-drop="ds" tabindex="0" role="button" style="margin-top:14px"><b>Ρίξε εδώ τις ηχογραφήσεις της φωνής</b><br>wav/mp3/flac ή ένα .zip. Μόνο η φωνή, χωρίς μουσική (αν έχει, πέρασέ τες πρώτα από τον Διαχωρισμό).</div>
         <div class="hint" id="ds-info" style="margin-top:10px"></div>
+        <label class="f local-only" style="margin-top:14px"><span>Ή φάκελος στον υπολογιστή σου (χωρίς ανέβασμα)</span><input type="text" id="tr-dspath" placeholder="π.χ. D:\Ηχογραφήσεις\Νίκος"></label>
       </div>
+
       <div class="block">
-        <h2>2. Ρυθμίσεις</h2>
+        <h2>2. Βασικές ρυθμίσεις</h2>
         <div class="grid3">
-          <label class="f"><span>Epochs <output data-for="tr-epochs"></output></span><input type="range" id="tr-epochs" min="20" max="1000" step="10" value="300"></label>
-          <label class="f"><span>Batch size <output data-for="tr-batch"></output></span><input type="range" id="tr-batch" min="1" max="32" step="1" value="8"></label>
-          <label class="f"><span>Αποθήκευση κάθε (epochs) <output data-for="tr-save"></output></span><input type="range" id="tr-save" min="5" max="100" step="5" value="25"></label>
-          <label class="f"><span>Sample rate</span><select id="tr-sr"><option value="40000" selected>40k (προτεινόμενο)</option><option value="48000">48k</option><option value="32000">32k</option></select></label>
-          <label class="f"><span>Vocoder</span><select id="tr-vocoder"><option>HiFi-GAN</option><option>RefineGAN</option></select></label>
-          <label class="f"><span>Αλγόριθμος pitch</span><select id="tr-f0"><option>rmvpe</option><option>fcpe</option><option>crepe</option></select></label>
+          <label class="f"><span>Epochs (συνολικά) <output data-for="tr-epochs"></output></span><input type="range" id="tr-epochs" min="10" max="2000" step="10" value="300"></label>
+          <label class="f"><span>Batch size <output data-for="tr-batch"></output></span><input type="range" id="tr-batch" min="1" max="64" step="1" value="8"></label>
+          <label class="f"><span>Αποθήκευση κάθε (epochs) <output data-for="tr-save"></output></span><input type="range" id="tr-save" min="1" max="100" step="1" value="10"></label>
+          <label class="f"><span>Sample rate</span><select id="tr-sr"><option value="40000" selected>40k (προτεινόμενο)</option><option value="48000">48k</option><option value="32000">32k</option><option value="24000">24k (μόνο RefineGAN)</option></select></label>
+          <label class="f"><span>Vocoder</span><select id="tr-vocoder"><option value="HiFi-GAN">HiFi-GAN (κλασικό, συμβατό παντού)</option><option value="RefineGAN">RefineGAN (νεότερο, 24k/32k)</option></select></label>
+          <label class="f"><span>Αλγόριθμος pitch</span><select id="tr-f0"><option value="rmvpe">rmvpe (προτεινόμενο)</option><option value="fcpe">fcpe (γρήγορο)</option><option value="crepe">crepe (ακριβές, αργό)</option><option value="swift">swift (πολύ γρήγορο)</option></select></label>
         </div>
-        <details class="adv">
-          <summary>Περισσότερα</summary>
-          <div class="grid3">
-            <label class="f"><span>Embedder</span><select id="tr-emb"></select></label>
-            <label class="f"><span>Κόψιμο ήχου</span><select id="tr-cut"><option value="Automatic">Αυτόματο</option><option value="Simple">Απλό</option><option value="Skip">Καθόλου</option></select></label>
-            <label class="f"><span>Κανονικοποίηση</span><select id="tr-norm"><option value="post">Ανά κομμάτι</option><option value="pre">Όλο μαζί</option><option value="none">Καμία</option></select></label>
-            <label class="f"><span>Αρχεία σιωπής <output data-for="tr-mutes"></output></span><input type="range" id="tr-mutes" min="0" max="10" step="1" value="2"></label>
-            <label class="f"><span>Κάρτες (GPU)</span><input type="text" id="tr-gpu" value="0"></label>
-          </div>
-          <div class="grid2" style="margin-top:14px">
-            <label class="check"><input type="checkbox" id="tr-pre" checked><span>Χρήση pretrained<small>Πολύ καλύτερο αποτέλεσμα με λιγότερα epochs.</small></span></label>
-            <label class="check"><input type="checkbox" id="tr-noise"><span>Φίλτρο θορύβου στο dataset</span></label>
-            <label class="check"><input type="checkbox" id="tr-cache"><span>Dataset στη μνήμη της κάρτας<small>Πιο γρήγορο, αν έχεις πολλή VRAM.</small></span></label>
-            <label class="check"><input type="checkbox" id="tr-ckpt"><span>Checkpointing<small>Λιγότερη VRAM, πιο αργά.</small></span></label>
-            <label class="check"><input type="checkbox" id="tr-fresh"><span>Από την αρχή<small>Σβήνει προηγούμενη εκπαίδευση με το ίδιο όνομα.</small></span></label>
-          </div>
-        </details>
+        <p class="hint" id="tr-batch-hint" style="margin-top:10px"></p>
       </div>
-      <div class="row"><button class="btn go" id="tr-go">Ξεκίνα εκπαίδευση</button><span class="hint" id="tr-note"></span></div>
+
+      <div class="block">
+        <h2>3. Pretrained</h2>
+        <div class="seg" id="tr-pre-mode" style="margin-bottom:12px">
+          <button class="on" data-v="default">Προεπιλεγμένα</button>
+          <button data-v="custom">Δικά μου</button>
+          <button data-v="none">Χωρίς</button>
+        </div>
+        <p class="hint" id="tr-pre-note">Τα pretrained του RVC v2 για το sample rate και τον vocoder που διάλεξες. Κατεβαίνουν μόνα τους την πρώτη φορά.</p>
+        <div id="tr-pre-custom" style="display:none;margin-top:12px">
+          <label class="f"><span>Δικά μου pretrained</span><select id="tr-pre-sel"></select></label>
+          <details class="adv" style="margin-top:12px">
+            <summary>Πρόσθεσε pretrained (G και D)</summary>
+            <div class="grid3">
+              <label class="f"><span>Όνομα</span><input type="text" id="pt-name" placeholder="π.χ. TITAN 40k"></label>
+              <label class="f"><span>Sample rate</span><select id="pt-sr"><option value="">Αυτόματο</option><option value="32000">32k</option><option value="40000">40k</option><option value="48000">48k</option><option value="24000">24k</option></select></label>
+              <label class="f"><span>Vocoder</span><select id="pt-voc"><option>HiFi-GAN</option><option>RefineGAN</option></select></label>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn sm" id="pt-g"><span>Αρχείο G (.pth)</span></button>
+              <button class="btn sm" id="pt-d"><span>Αρχείο D (.pth)</span></button>
+              <button class="btn sm go" id="pt-up">Ανέβασε</button>
+            </div>
+            <div class="grid2" style="margin-top:12px">
+              <label class="f"><span>Ή link για το G</span><input type="url" id="pt-gurl" placeholder="https://huggingface.co/…/G40k.pth"></label>
+              <label class="f"><span>Link για το D</span><input type="url" id="pt-durl" placeholder="https://huggingface.co/…/D40k.pth"></label>
+            </div>
+            <div class="row" style="margin-top:10px"><button class="btn sm" id="pt-dl">Κατέβασε από τα links</button></div>
+            <div id="pt-list" style="margin-top:12px"></div>
+          </details>
+        </div>
+      </div>
+
+      <details class="block adv-block" open>
+        <summary><h2>4. Προεπεξεργασία και χαρακτηριστικά</h2></summary>
+        <div class="grid3">
+          <label class="f"><span>Κόψιμο ήχου</span><select id="tr-cut"><option value="Automatic">Αυτόματο (στις παύσεις)</option><option value="Simple">Απλό (σταθερά κομμάτια)</option><option value="Skip">Καθόλου</option></select></label>
+          <label class="f"><span>Μήκος κομματιού (s) <output data-for="tr-chunk"></output></span><input type="range" id="tr-chunk" min="0.5" max="5" step="0.1" value="3"></label>
+          <label class="f"><span>Επικάλυψη (s) <output data-for="tr-overlap"></output></span><input type="range" id="tr-overlap" min="0" max="0.4" step="0.05" value="0.3"></label>
+          <label class="f"><span>Κανονικοποίηση</span><select id="tr-norm"><option value="post">Ανά κομμάτι</option><option value="pre">Όλο το αρχείο</option><option value="none">Καμία</option></select></label>
+          <label class="f"><span>Embedder</span><select id="tr-emb"></select></label>
+          <label class="f"><span>Αρχεία σιωπής <output data-for="tr-mutes"></output></span><input type="range" id="tr-mutes" min="0" max="10" step="1" value="2"></label>
+          <label class="f"><span>Πυρήνες επεξεργαστή (0 = αυτόματα) <output data-for="tr-cores"></output></span><input type="range" id="tr-cores" min="0" max="64" step="1" value="0"></label>
+          <label class="f"><span>Κάρτες (GPU), π.χ. 0 ή 0-1</span><input type="text" id="tr-gpu" value="0"></label>
+          <label class="check" style="align-self:end"><input type="checkbox" id="tr-noise"><span>Φίλτρο χαμηλών συχνοτήτων<small>Κόβει βουητό και θόρυβο κάτω από ~48 Hz.</small></span></label>
+        </div>
+        <details class="adv" style="margin-top:12px">
+          <summary>Δικός μου embedder</summary>
+          <p class="hint">Φάκελος με <code>pytorch_model.bin</code> και <code>config.json</code> (ή ένα .zip με αυτά). Η φωνή που θα βγει θα τον χρησιμοποιεί και στη μετατροπή.</p>
+          <div class="row" style="margin-top:8px"><input type="text" id="em-name" placeholder="Όνομα embedder" style="max-width:240px"><button class="btn sm" id="em-up">Διάλεξε αρχεία και ανέβασε</button></div>
+          <div id="em-list" style="margin-top:10px"></div>
+        </details>
+      </details>
+
+      <details class="block adv-block" open>
+        <summary><h2>5. Αποθήκευση, μνήμη και υπερεκπαίδευση</h2></summary>
+        <div class="grid2">
+          <label class="check"><input type="checkbox" id="tr-latest" checked><span>Κράτα μόνο το τελευταίο checkpoint<small>Εξοικονομεί χώρο (τα G_/D_ είναι μεγάλα).</small></span></label>
+          <label class="check"><input type="checkbox" id="tr-everyw" checked><span>Μικρό μοντέλο σε κάθε αποθήκευση<small>Ένα .pth ανά «αποθήκευση κάθε», για να διαλέξεις το καλύτερο epoch.</small></span></label>
+          <label class="check"><input type="checkbox" id="tr-cache"><span>Dataset στη μνήμη της κάρτας<small>Πιο γρήγορο αν έχεις πολλή VRAM και μικρό dataset.</small></span></label>
+          <label class="check"><input type="checkbox" id="tr-ckpt"><span>Checkpointing<small>Λιγότερη VRAM, πιο αργή εκπαίδευση.</small></span></label>
+          <label class="check"><input type="checkbox" id="tr-cleanup"><span>Καθάρισμα προηγούμενης προσπάθειας<small>Ξεκινά την εκπαίδευση από το μηδέν, κρατώντας το dataset.</small></span></label>
+          <label class="check"><input type="checkbox" id="tr-fresh"><span>Όλα από την αρχή<small>Σβήνει ό,τι υπάρχει με το ίδιο όνομα (και την προεπεξεργασία).</small></span></label>
+        </div>
+        <div class="grid3" style="margin-top:14px">
+          <label class="f"><span>Ακρίβεια</span><select id="tr-prec"><option value="">Αυτόματη</option><option value="fp32">fp32 (πιο σίγουρη)</option><option value="fp16">fp16 (πιο γρήγορη)</option><option value="bf16">bf16 (RTX 30xx και νεότερες)</option></select></label>
+          <label class="f"><span>Ανίχνευση υπερεκπαίδευσης (epochs, 0 = κλειστή) <output data-for="tr-over"></output></span><input type="range" id="tr-over" min="0" max="300" step="5" value="0"></label>
+          <label class="f"><span>Index</span><select id="tr-idx"><option value="Auto">Αυτόματο</option><option value="Faiss">Faiss</option><option value="KMeans">KMeans (για μεγάλα datasets)</option></select></label>
+        </div>
+      </details>
+
+      <details class="block adv-block">
+        <summary><h2>6. Προχωρημένα (hyperparameters)</h2></summary>
+        <p class="hint" style="margin-bottom:12px">Άδειο πεδίο = η τιμή του RVC. Άλλαξέ τα μόνο αν ξέρεις τι κάνουν.</p>
+        <div class="grid3">
+          <label class="f"><span>Learning rate</span><input type="number" id="hp-learning_rate" step="any" placeholder="0.0001"></label>
+          <label class="f"><span>LR decay</span><input type="number" id="hp-lr_decay" step="any" placeholder="0.999875"></label>
+          <label class="f"><span>Βάρος mel loss (c_mel)</span><input type="number" id="hp-c_mel" step="any" placeholder="45"></label>
+          <label class="f"><span>Βάρος KL loss (c_kl)</span><input type="number" id="hp-c_kl" step="any" placeholder="1.0"></label>
+          <label class="f"><span>Seed</span><input type="number" id="hp-seed" step="1" placeholder="1234"></label>
+          <label class="f"><span>Log interval (βήματα)</span><input type="number" id="hp-log_interval" step="1" placeholder="200"></label>
+          <label class="f"><span>Συντελεστής LR generator</span><input type="number" id="hp-g_lr_coeff" step="any" placeholder="1.0"></label>
+          <label class="f"><span>Συντελεστής LR discriminator</span><input type="number" id="hp-d_lr_coeff" step="any" placeholder="1.0"></label>
+          <label class="f"><span>Βήματα D ανά βήμα G</span><input type="number" id="hp-d_step_per_g_step" step="1" min="1" placeholder="1"></label>
+          <label class="f"><span>Multi-scale mel loss</span><select id="hp-multiscale_mel_loss"><option value="">Αυτόματο</option><option value="1">Ναι</option><option value="0">Όχι</option></select></label>
+          <label class="f"><span>Ανακάτεμα δεδομένων (randomized)</span><select id="hp-randomized"><option value="">Ναι (RVC)</option><option value="0">Όχι</option></select></label>
+          <label class="f"><span>bf16 AdamW</span><select id="hp-bf16_adamw"><option value="">Όχι (RVC)</option><option value="1">Ναι (με ακρίβεια bf16)</option></select></label>
+        </div>
+      </details>
+
+      <div class="block">
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          <button class="btn go" id="tr-go">Ξεκίνα εκπαίδευση</button>
+          <span class="hint" id="tr-note"></span>
+        </div>
+        <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px">
+          <span class="hint" style="margin-right:4px">Μόνο ένα βήμα:</span>
+          <button class="btn sm ghost" data-step="preprocess">1 · Προεπεξεργασία</button>
+          <button class="btn sm ghost" data-step="extract">2 · Εξαγωγή</button>
+          <button class="btn sm ghost" data-step="train">3 · Εκπαίδευση</button>
+          <button class="btn sm ghost" data-step="index">4 · Index</button>
+        </div>
+      </div>
+
       <div class="block" style="margin-top:22px">
         <h2>Εκπαιδεύσεις</h2>
         <div id="projects"></div>

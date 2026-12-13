@@ -21,8 +21,10 @@ TRAINING = DATA / "training"      # φάκελοι εκπαίδευσης (τα 
 DATASETS = DATA / "datasets"      # datasets για εκπαίδευση
 SEPARATOR_MODELS = DATA / "separator-models"
 RECORDINGS = DATA / "recordings"
+PRETRAINED = DATA / "pretrained"  # δικά σου pretrained G/D για εκπαίδευση
+EMBEDDERS = DATA / "embedders"    # δικοί σου embedders (φάκελος με pytorch_model.bin + config.json)
 
-for p in (MODELS, UPLOADS, OUTPUTS, TRAINING, DATASETS, SEPARATOR_MODELS, RECORDINGS):
+for p in (MODELS, UPLOADS, OUTPUTS, TRAINING, DATASETS, SEPARATOR_MODELS, RECORDINGS, PRETRAINED, EMBEDDERS):
     p.mkdir(parents=True, exist_ok=True)
 
 os.environ.setdefault("APPLIO_ROOT", str(ENGINE))

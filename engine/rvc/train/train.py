@@ -119,6 +119,31 @@ except FileNotFoundError:
 
 config.data.training_files = os.path.join(experiment_dir, "filelist.txt")
 
+# --- Αντίλαλος: επιπλέον ρυθμίσεις της σελίδας «Εκπαίδευση» (env ANTILALOS_TRAIN_EXTRA, JSON) ---
+_ant = json.loads(os.environ.get("ANTILALOS_TRAIN_EXTRA") or "{}")
+for _k in ("learning_rate", "lr_decay", "c_mel", "c_kl", "seed", "log_interval"):
+    if _ant.get(_k) is not None:
+        setattr(config.train, _k, type(getattr(config.train, _k))(_ant[_k]))
+if _ant.get("betas"):
+    config.train.betas = [float(b) for b in _ant["betas"]]
+d_lr_coeff = float(_ant.get("d_lr_coeff", d_lr_coeff))
+g_lr_coeff = float(_ant.get("g_lr_coeff", g_lr_coeff))
+d_step_per_g_step = int(_ant.get("d_step_per_g_step", d_step_per_g_step))
+multiscale_mel_loss = bool(_ant.get("multiscale_mel_loss", multiscale_mel_loss))
+bf16_adamw = bool(_ant.get("bf16_adamw", bf16_adamw))
+randomized = bool(_ant.get("randomized", randomized))
+overtrain_epochs = int(_ant.get("overtrain_epochs") or 0)
+if _ant and os.environ.get("ANTILALOS_TRAIN_LOGGED") != "1":
+    os.environ["ANTILALOS_TRAIN_LOGGED"] = "1"
+    print(f"Antilalos settings: {json.dumps(_ant)}", flush=True)
+if _ant.get("precision"):
+    if _ant["precision"] == "bf16" and torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+        train_dtype = torch.bfloat16
+    elif _ant["precision"] == "fp16" and torch.cuda.is_available():
+        train_dtype = torch.float16
+    else:
+        train_dtype = torch.float32
+
 is_amd = getattr(torch.version, "hip", None) is not None or (
     torch.cuda.is_available()
     and (
@@ -1019,6 +1044,23 @@ def train_and_evaluate(
                 flush=True,
             )
             # Final model
+            model_add.append(
+                os.path.join(
+                    experiment_dir, f"{model_name}_{epoch}e_{global_step}s.pth"
+                )
+            )
+            done = True
+        elif (
+            overtrain_epochs
+            and epoch > 1
+            and epoch - lowest_value["epoch"] >= overtrain_epochs
+        ):
+            # Αντίλαλος: ανίχνευση υπερεκπαίδευσης
+            print(
+                f"Overtraining detected: no improvement for {overtrain_epochs} epochs "
+                f"(best epoch {lowest_value['epoch']}). Stopping at epoch {epoch}.",
+                flush=True,
+            )
             model_add.append(
                 os.path.join(
                     experiment_dir, f"{model_name}_{epoch}e_{global_step}s.pth"

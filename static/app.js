@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const S = {
   state: null, models: [], jobs: new Map(), files: {}, pitch: {}, page: "voices",
   voice: localStorage.getItem("voice") || "", live: null, refs: [], engines: [],
-  engine: localStorage.getItem("engine") || "seedvc", liveMode: "browser", lastJobPoll: 0, logsOpen: new Set(),
+  engine: localStorage.getItem("engine") || "seedvc", liveEngine: localStorage.getItem("liveEngine") || "seedvc", liveMode: "browser", lastJobPoll: 0, logsOpen: new Set(),
 };
 
 /* ------------------------------------------------------------------ βοηθητικά */
@@ -109,7 +109,7 @@ async function loadState() {
   opts("#set-kar", Object.entries(c.karaoke), st.settings.karaoke_model);
   opts("#set-drv", Object.entries(c.dereverb), st.settings.dereverb_model);
   opts("#set-dn", Object.entries(c.denoise), st.settings.denoise_model);
-  opts("#tr-emb", c.embedders.map((x) => [x, x]), "contentvec");
+  renderEmbedders(); batchHint();
   $("#set-browser").checked = !!st.settings.open_browser;
   renderSetupBanner();
 }
@@ -139,24 +139,26 @@ function setVoice(id, quiet) {
   renderVoicePicks(); renderVoices(); renderRefs(); renderEngineChoice();
   const m = currentVoice();
   if (m && m.pitch && !quiet) Object.keys(S.pitch).forEach((k) => setPitch(k, m.pitch));
-  if (S.live && m && !quiet) liveChange({ model: m.id });
+  if (S.live && m && !quiet) {
+    if (S.live.ref !== isRef()) toast("Άλλαξες είδος φωνής: σταμάτα και ξεκίνα ξανά το live.");
+    else liveChange(isRef() ? { reference: m.id } : { model: m.id });
+  }
+  renderLiveEngine();
 }
 const isRef = () => S.voice.startsWith("ref:");
 const currentRef = () => isRef() ? S.refs.find((r) => `ref:${r.id}` === S.voice) : null;
 const currentVoice = () => isRef() ? currentRef() : S.models.find((m) => m.id === S.voice);
-const engineName = (id) => (S.engines.find((e) => e.id === id) || {}).name || { seedvc: "Seed-VC", vevo2: "Vevo2", soulx: "SoulX-Singer" }[id] || id;
+const engineName = (id) => (S.engines.find((e) => e.id === id) || {}).name || { seedvc: "Seed-VC", vevo2: "Vevo2", soulx: "SoulX-Singer", meanvc2: "MeanVC2" }[id] || id;
 function renderVoicePicks() {
   const m = currentVoice();
   $$("[data-voice-pick]").forEach((el) => {
     const live = el.closest('[data-page="live"]');
-    if (live && isRef()) {
-      el.innerHTML = `<span class="avatar" style="--h:260">!</span><span class="who"><b>Διάλεξε φωνή RVC</b><span>Το live δουλεύει με μοντέλα .pth</span></span><span class="chev">▾</span>`;
-    } else el.innerHTML = m && isRef()
-      ? `${avatar(m.name, "ring")}<span class="who"><b>${esc(m.name)}</b><span>δείγμα ${fmtSecs(m.seconds)} · ${esc(engineName(S.engine))}</span></span><span class="chev">▾</span>`
+    el.innerHTML = m && isRef()
+      ? `${avatar(m.name, "ring")}<span class="who"><b>${esc(m.name)}</b><span>δείγμα ${fmtSecs(m.seconds)} · ${esc(engineName(live ? S.liveEngine : S.engine))}</span></span><span class="chev">▾</span>`
       : m
       ? `${avatar(m.name)}<span class="who"><b>${esc(m.name)}</b><span>${voiceMeta(m)}</span></span><span class="chev">▾</span>`
       : `<span class="avatar" style="--h:260">+</span><span class="who"><b>Διάλεξε φωνή</b><span>${S.models.length ? `${S.models.length} στη βιβλιοθήκη` : "Πρόσθεσε πρώτα μια φωνή"}</span></span>`;
-    el.onclick = () => (S.models.length || S.refs.length) ? openVoiceDialog(!!live) : go("voices");
+    el.onclick = () => (S.models.length || S.refs.length) ? openVoiceDialog(false) : go("voices");
     el.tabIndex = 0;
     el.onkeydown = (e) => { if (e.key === "Enter") el.onclick(); };
   });
@@ -177,7 +179,7 @@ function openVoiceDialog(rvcOnly) {
     const list = S.models.filter((m) => !q || m.name.toLowerCase().includes(q)).sort((a, b) => (b.favorite - a.favorite));
     const refs = rvcOnly ? [] : S.refs.filter((r) => !q || r.name.toLowerCase().includes(q));
     const html = (list.length ? `<div class="pick-group">Φωνές RVC (.pth)</div>` : "") + list.map((m) => `<button class="pick-item ${m.id === S.voice ? "on" : ""}" data-id="${esc(m.id)}">${avatar(m.name)}<span class="who"><b>${m.favorite ? "★ " : ""}${esc(m.name)}</b><span>${voiceMeta(m)}</span></span></button>`).join("")
-      + (refs.length ? `<div class="pick-group">Δείγματα (Seed-VC, Vevo2, SoulX-Singer)</div>` : "") + refs.map((r) => `<button class="pick-item ${`ref:${r.id}` === S.voice ? "on" : ""}" data-id="ref:${esc(r.id)}">${avatar(r.name, "ring")}<span class="who"><b>${esc(r.name)}</b><span>δείγμα ${fmtSecs(r.seconds)}</span></span></button>`).join("");
+      + (refs.length ? `<div class="pick-group">Δείγματα (Seed-VC, Vevo2, SoulX-Singer, MeanVC2)</div>` : "") + refs.map((r) => `<button class="pick-item ${`ref:${r.id}` === S.voice ? "on" : ""}" data-id="ref:${esc(r.id)}">${avatar(r.name, "ring")}<span class="who"><b>${esc(r.name)}</b><span>δείγμα ${fmtSecs(r.seconds)}</span></span></button>`).join("");
     $("#dlg-voice-list").innerHTML = html || '<p class="hint">Δεν βρέθηκε.</p>';
     $$("#dlg-voice-list .pick-item").forEach((b) => b.onclick = () => { setVoice(b.dataset.id); d.close(); });
   };
@@ -265,16 +267,16 @@ async function addReference(files) {
 }
 async function loadEngines() {
   S.engines = await api("/api/engines").catch(() => S.engines);
-  renderEngines(); renderEngineChoice(); renderVoicePicks();
+  renderEngines(); renderEngineChoice(); renderLiveEngine();
 }
 function renderEngines() {
   const box = $("#engines"); if (!box) return;
   const jobOf = (id) => [...S.jobs.values()].find((j) => j.kind === "engine-install" && j.params && j.params.engine === id && ["queued", "running"].includes(j.status));
-  box.innerHTML = `<div class="engine"><div><h3>RVC <span class="tag ok">πάντα έτοιμο</span></h3><p>Οι φωνές .pth που εκπαιδεύεις. Η πιο γρήγορη μηχανή και η μόνη για live.</p>${guideHtml("rvc")}</div><div class="side"></div></div>` + S.engines.map((e) => {
+  box.innerHTML = `<div class="engine"><div><h3>RVC <span class="tag ok">πάντα έτοιμο</span></h3><p>Οι φωνές .pth που εκπαιδεύεις. Η πιο γρήγορη μηχανή, με την καλύτερη ποιότητα στο live.</p>${guideHtml("rvc")}</div><div class="side"></div></div>` + S.engines.map((e) => {
     const j = jobOf(e.id);
     const state = j ? `<span class="tag run">${esc(j.stage || "εγκατάσταση…")}</span>` : e.installed ? `<span class="tag ok">εγκατεστημένο</span>${e.outdated ? ' <span class="tag">υπάρχει νεότερη έκδοση</span>' : ""}` : "";
     return `<div class="engine"><div><h3>${esc(e.name)} ${state}</h3><p>${esc(e.desc)}</p>
-      <div class="facts"><span><b>Για:</b> ${e.good_for.map((g) => g === "song" ? "τραγούδι" : "ομιλία").join(", ")}</span><span><b>Χώρος:</b> ${esc(e.size)}</span><span><b>Κάρτα:</b> ${esc(e.vram)}</span><span><b>Άδεια:</b> ${esc(e.license)}</span></div>${guideHtml(e.id)}</div>
+      <div class="facts"><span><b>Για:</b> ${e.good_for.map((g) => ({ song: "τραγούδι", voice: "ομιλία", live: "live" })[g] || g).join(", ")}</span><span><b>Χώρος:</b> ${esc(e.size)}</span><span><b>Κάρτα:</b> ${esc(e.vram)}</span><span><b>Άδεια:</b> ${esc(e.license)}</span></div>${guideHtml(e.id)}</div>
       <div class="side">${j ? "" : e.installed ? `${e.outdated ? `<button class="btn sm" data-inst="${e.id}">Ενημέρωση</button>` : ""}<button class="btn sm ghost danger" data-un="${e.id}">Απεγκατάσταση</button>` : `<button class="btn go" data-inst="${e.id}" style="padding:9px 18px;font-size:14.5px">Εγκατάσταση</button>`}</div></div>`;
   }).join("");
   $$("[data-inst]", box).forEach((b) => b.onclick = () => submitJob(b, `/api/engines/${b.dataset.inst}/install`, {}).then(() => setTimeout(renderEngines, 300)));
@@ -295,8 +297,10 @@ const ENGINE_GUIDE = {
     steps: ["Φτιάξε δείγμα στις Φωνές: ρίξε 10–30″ καθαρής φωνής (τσέκαρε «Έχει μουσική» αν χρειάζεται).",
       "Στη Μετατροπή διάλεξε το δείγμα από το κουμπί φωνής και μηχανή Seed-VC.",
       "Ομιλία: άφησε «Αυτόματος τόνος» ανοιχτό. Τραγούδι: διάλεξε «Τραγούδι με μουσική» ή τσέκαρε «Είναι τραγούδι».",
-      "Πάτα «Μετάτρεψε». Η πρώτη φορά αργεί λίγο γιατί φορτώνει τη μηχανή στην κάρτα."],
+      "Πάτα «Μετάτρεψε». Η πρώτη φορά αργεί λίγο γιατί φορτώνει τη μηχανή στην κάρτα.",
+      "Live: στη σελίδα Live διάλεξε το δείγμα, «Seed-VC» στο «Live με δείγμα» και πάτα ▶."],
     tips: ["Βήματα 25 για ομιλία, 30–50 για τραγούδι (πιο αργά, καλύτερα).",
+      "Στο live: 6–10 βήματα, κομμάτι 180 ms. Αν ακούς κοψίματα, CFG 0 και λιγότερα βήματα ή μεγαλύτερο κομμάτι.",
       "CFG 0.7. Στο 0 γίνεται ~1,5× πιο γρήγορο με ελάχιστη διαφορά.",
       "Σε τραγούδι ο αυτόματος τόνος κλείνει μόνος του για να μη χαλάει η μελωδία· αν το δείγμα είναι άλλου φύλου, βάλε ±12 με το χέρι.",
       "Χρησιμοποιεί έως 25″ από το δείγμα."],
@@ -321,6 +325,15 @@ const ENGINE_GUIDE = {
       "Βήματα 32 και CFG 3 είναι οι προεπιλογές του.",
       "Έχει εκπαιδευτεί κυρίως σε κινέζικα/αγγλικά: στα ελληνικά σύγκρινέ το με το Seed-VC."],
   },
+  meanvc2: {
+    steps: ["Φτιάξε δείγμα στις Φωνές (5–20″ καθαρής ομιλίας).",
+      "Live: στη σελίδα Live διάλεξε το δείγμα, «MeanVC2» στο «Live με δείγμα» και πάτα ▶.",
+      "Αρχείο: στη Μετατροπή διάλεξε το δείγμα και μηχανή MeanVC2."],
+    tips: ["Η πιο μικρή καθυστέρηση από όλες (γύρω στα 110–200 ms). Τρέχει και χωρίς κάρτα γραφικών.",
+      "Μοντέλο 120 ms για καλύτερη ποιότητα, 40 ms για ακόμα λιγότερη καθυστέρηση.",
+      "Ο ήχος βγαίνει 16 kHz (σαν τηλέφωνο): για Discord φτάνει, για τραγούδι όχι.",
+      "Είναι μόνο για ομιλία, και τα ελληνικά τα πιάνει λιγότερο καλά από αγγλικά/κινέζικα."],
+  },
 };
 function guideHtml(id, open) {
   const g = ENGINE_GUIDE[id]; if (!g) return "";
@@ -332,6 +345,7 @@ const ENGINE_HINTS = {
   seedvc: "Γρήγορο και ισορροπημένο. Για ομιλία και τραγούδι. Καλό ξεκίνημα.",
   vevo2: "Κρατά πιο πιστά το ύφος και το συναίσθημα. Πιο αργό, θέλει περισσότερη κάρτα.",
   soulx: "Μόνο για τραγούδι. Εκπαιδευμένο κυρίως σε κινέζικα/αγγλικά: στα ελληνικά δοκίμασέ το και σύγκρινε.",
+  meanvc2: "Πολύ γρήγορο, φτιαγμένο για live. Μόνο ομιλία, ήχος 16 kHz.",
 };
 function renderConvGuide() {
   const box = $("#conv-guide"); if (!box) return;
@@ -353,9 +367,10 @@ function renderEngineChoice() {
   $("#conv-engine-hint").innerHTML = esc(ENGINE_HINTS[S.engine] || "") + (e && e.installed === false ? ` <a href="#engines">Εγκατάστησέ το από τις Μηχανές.</a>` : "");
   $("#zs-ref-wrap").style.display = S.engine === "vevo2" ? "" : "none";
   $("#zs-singing-wrap").style.display = S.engine === "soulx" ? "none" : "";
-  const def = { seedvc: [25, 0.7], vevo2: [32, 0], soulx: [32, 3] }[S.engine] || [30, 0.7];
+  const def = { seedvc: [25, 0.7], vevo2: [32, 0], soulx: [32, 3], meanvc2: [2, 0] }[S.engine] || [30, 0.7];
   if (S.zsEngineShown !== S.engine) { $("#zs-steps").value = def[0]; $("#zs-cfg").value = def[1]; $("#zs-steps").dispatchEvent(new Event("input")); $("#zs-cfg").dispatchEvent(new Event("input")); S.zsEngineShown = S.engine; }
-  $("#zs-cfg").closest("label").style.display = S.engine === "vevo2" ? "none" : "";
+  $("#zs-cfg").closest("label").style.display = ["vevo2", "meanvc2"].includes(S.engine) ? "none" : "";
+  $("#zs-singing-wrap").style.display = ["soulx", "meanvc2"].includes(S.engine) ? "none" : "";
 }
 function zsOptions(singing) {
   return { steps: +$("#zs-steps").value, cfg: +$("#zs-cfg").value, ref_seconds: S.engine === "vevo2" ? +$("#zs-ref").value : undefined,
@@ -663,12 +678,33 @@ function liveParams() {
     volume_envelope: +$("#lv-env").value, vad_enabled: $("#lv-vad").checked, autotune: $("#lv-autotune").checked,
     chunk_ms: +$("#lv-chunk").value, cross_fade_overlap_size: +$("#lv-xfade").value, extra_convert_size: +$("#lv-extra").value,
     f0_method: $("#lv-f0").value, automatic_block_size: $("#lv-auto").checked,
+    steps: S.liveEngine === "meanvc2" ? +$("#lv-mvsteps").value : +$("#lv-steps").value, cfg: +$("#lv-cfg").value,
+    max_prompt: +$("#lv-prompt").value, seed_block_ms: S.liveEngine === "meanvc2" ? +$("#lv-mvblock").value : +$("#lv-sblock").value,
+    seed_crossfade: +$("#lv-sxfade").value, seed_extra_ce: +$("#lv-sce").value, mv_chunk: $("#lv-mvchunk").value,
   };
+}
+const ZS_IDS = ["#lv-steps", "#lv-cfg", "#lv-prompt", "#lv-sblock", "#lv-sxfade", "#lv-sce", "#lv-mvchunk", "#lv-mvsteps", "#lv-mvblock"];
+function renderLiveEngine() {
+  const ref = isRef();
+  $("#lv-zs").style.display = ref ? "" : "none";
+  $$('[data-page="live"] [data-rvc-only]').forEach((x) => x.style.display = ref ? "none" : "");
+  $$("#lv-zs-engine button").forEach((b) => {
+    const e = S.engines.find((x) => x.id === b.dataset.v);
+    b.classList.toggle("on", b.dataset.v === S.liveEngine);
+    b.title = e && !e.installed ? "Δεν είναι εγκατεστημένο: πήγαινε στις Μηχανές" : "";
+    b.textContent = `${engineName(b.dataset.v)}${e && !e.installed ? " (δεν υπάρχει)" : ""}`;
+  });
+  $$("[data-zs]").forEach((x) => x.style.display = x.dataset.zs === S.liveEngine ? "" : "none");
+  $("#lv-zs-note").textContent = S.liveEngine === "meanvc2"
+    ? "MeanVC2: πολύ μικρή καθυστέρηση, δουλεύει και χωρίς κάρτα. Ο ήχος είναι 16 kHz και τα ελληνικά δεν είναι η δυνατή του πλευρά."
+    : "Seed-VC: καλύτερη ομοιότητα με το δείγμα. Θέλει κάρτα NVIDIA και δίνει γύρω στα 400–500 ms. Με λίγη VRAM βάλε 4–6 βήματα και CFG 0.";
+  renderVoicePicks();
 }
 function saveLivePrefs() {
   const p = liveParams();
   p.mic = $("#lv-mic").value; p.sink = $("#lv-sink").value; p.mode = S.liveMode;
   p.dv_in = $("#dv-in").value; p.dv_out = $("#dv-out").value; p.dv_mon = $("#dv-mon").value;
+  p.zs = Object.fromEntries(ZS_IDS.map((id) => [id, $(id).value]));
   localStorage.setItem("live", JSON.stringify(p));
 }
 function loadLivePrefs() {
@@ -678,6 +714,8 @@ function loadLivePrefs() {
   set("#lv-index", p.index_rate); set("#lv-protect", p.protect); set("#lv-gain", p.input_audio_gain); set("#lv-outgain", p.output_audio_gain);
   set("#lv-silence", p.silent_threshold); set("#lv-env", p.volume_envelope); set("#lv-vad", p.vad_enabled); set("#lv-autotune", p.autotune);
   set("#lv-chunk", p.chunk_ms); set("#lv-xfade", p.cross_fade_overlap_size); set("#lv-extra", p.extra_convert_size); set("#lv-f0", p.f0_method); set("#lv-auto", p.automatic_block_size);
+  const zs = p.zs || {};
+  ZS_IDS.forEach((id) => set(id, zs[id]));
   if (p.f0_up_key) setPitch("live", p.f0_up_key);
   S.livePrefs = p;
   if (p.mode === "devices" && S.state.local) setLiveMode("devices");
@@ -728,27 +766,32 @@ function setLiveUI(state, detail = "") {
   if (state === "off") { $("#lat-ms").innerHTML = "—<small>ms</small>"; $("#lat-parts").textContent = "συνολική καθυστέρηση"; }
 }
 async function liveStart() {
-  if (isRef()) throw new Error("Το live δουλεύει με φωνές RVC (.pth). Διάλεξε μία από το κουμπί της φωνής.");
   const m = needVoice();
+  const ref = isRef();
+  if (ref) {
+    const e = S.engines.find((x) => x.id === S.liveEngine);
+    if (e && !e.installed) throw new Error(`Το ${e.name} δεν είναι εγκατεστημένο. Πήγαινε στις «Μηχανές» και πάτα «Εγκατάσταση».`);
+  }
+  const ids = ref ? { engine: S.liveEngine, reference: m.id, model: null } : { model: m.id };
   saveLivePrefs();
   setLiveUI("loading", `Φόρτωση «${m.name}»…`);
   if (S.liveMode === "devices") {
-    await api("/api/live/devices/start", { json: { model: m.id, ...liveParams(), input_device: $("#dv-in").value, output_device: $("#dv-out").value, monitor_device: $("#dv-mon").value || null, exclusive: $("#dv-excl").checked } });
-    S.live = { mode: "devices" };
+    await api("/api/live/devices/start", { json: { ...liveParams(), ...ids, input_device: $("#dv-in").value, output_device: $("#dv-out").value, monitor_device: $("#dv-mon").value || null, exclusive: $("#dv-excl").checked } });
+    S.live = { mode: "devices", ref };
     devPoll();
     return;
   }
   const client = new LiveClient({
     status: (msg) => setLiveUI("loading", msg),
-    ready: (r) => { S.liveDetail = `${m.name} · κομμάτι ${Math.round(r.block_frame / 48)} ms · ${r.device.startsWith("cuda") ? "κάρτα" : "επεξεργαστής"}`; setLiveUI("on", S.liveDetail); },
+    ready: (r) => { S.liveDetail = `${m.name}${ref ? ` · ${engineName(S.liveEngine)}` : ""} · κομμάτι ${Math.round(r.block_frame / 48)} ms · ${r.device.startsWith("cuda") ? "κάρτα" : "επεξεργαστής"}`; setLiveUI("on", S.liveDetail); },
     stats: (lat) => showLatency(lat),
     error: (msg) => { toast(msg, "bad"); liveStop(); },
     closed: () => { S.live = null; setLiveUI("off"); },
     recording: (r) => { $("#live-rec").classList.toggle("on", r.on); $("#live-rec span:last-child").textContent = r.on ? "Σταμάτημα ηχογράφησης" : "Ηχογράφηση"; if (!r.on) { loadRecordings(); toast("Η ηχογράφηση αποθηκεύτηκε", "ok"); } },
   });
-  S.live = { mode: "browser", client };
+  S.live = { mode: "browser", client, ref };
   try {
-    await client.start({ model: m.id, params: liveParams(), micId: $("#lv-mic").value, sinkId: $("#lv-sink").value });
+    await client.start({ model: ids.model, params: { ...liveParams(), ...ids }, micId: $("#lv-mic").value, sinkId: $("#lv-sink").value });
     if (!S.liveDevicesLoaded || !$("#lv-mic").options[0]?.textContent) refreshLiveDevices();
     drawScope();
   } catch (e) { client.stop(); S.live = null; setLiveUI("off"); throw e; }
@@ -784,8 +827,9 @@ async function devPoll() {
       if (s.loading) setLiveUI("loading", `Φόρτωση «${s.model || ""}»…`);
       else {
         setLiveUI("on", `${s.model} · συσκευές Windows`);
-        $("#lat-ms").innerHTML = `${Math.round(s.latency + +$("#lv-chunk").value)}<small>ms</small>`;
-        $("#lat-parts").textContent = `κομμάτι ${$("#lv-chunk").value} · κάρτα ${Math.round(s.latency)}`;
+        const blk = !isRef() ? +$("#lv-chunk").value : S.liveEngine === "meanvc2" ? +$("#lv-mvblock").value : +$("#lv-sblock").value;
+        $("#lat-ms").innerHTML = `${Math.round(s.latency + blk)}<small>ms</small>`;
+        $("#lat-parts").textContent = `κομμάτι ${blk} · κάρτα ${Math.round(s.latency)}`;
         $("#mic-meter").style.width = `${Math.min(100, s.volume * 400)}%`;
         $("#live-rec").classList.toggle("on", !!s.recording);
       }
@@ -827,6 +871,15 @@ function initLive() {
   $("#lv-silence").addEventListener("change", () => liveChange({ silent_threshold: +$("#lv-silence").value }));
   $("#lv-vad").onchange = () => liveChange({ vad_enabled: $("#lv-vad").checked });
   $("#lv-autotune").onchange = () => liveChange({ autotune: $("#lv-autotune").checked });
+  $$("#lv-zs-engine button").forEach((b) => b.onclick = () => {
+    if (S.live) return toast("Σταμάτησε πρώτα το live.", "bad");
+    S.liveEngine = b.dataset.v; localStorage.setItem("liveEngine", S.liveEngine); renderLiveEngine(); saveLivePrefs();
+  });
+  $("#lv-steps").addEventListener("change", () => liveChange({ steps: +$("#lv-steps").value }));
+  $("#lv-mvsteps").addEventListener("change", () => liveChange({ steps: +$("#lv-mvsteps").value }));
+  $("#lv-cfg").addEventListener("change", () => liveChange({ cfg: +$("#lv-cfg").value }));
+  $("#lv-prompt").addEventListener("change", () => liveChange({ max_prompt: +$("#lv-prompt").value }));
+  ["#lv-sblock", "#lv-sxfade", "#lv-sce", "#lv-mvchunk", "#lv-mvblock"].forEach((id) => $(id).addEventListener("change", saveLivePrefs));
   ["#lv-chunk", "#lv-xfade", "#lv-extra", "#lv-f0", "#lv-auto", "#lv-mic", "#dv-in", "#dv-out", "#dv-mon"].forEach((id) => $(id).addEventListener("change", saveLivePrefs));
   $("#lv-f0").addEventListener("change", () => S.live && S.live.mode === "browser" && liveChange({ f0_method: $("#lv-f0").value }));
   $("#lv-sink").addEventListener("change", () => { saveLivePrefs(); if (S.live && S.live.mode === "browser") S.live.client.setSink($("#lv-sink").value).catch((e) => toast(e.message, "bad")); });
@@ -895,35 +948,182 @@ let trainLoadedAt = 0;
 async function loadTraining(soft) {
   if (soft && Date.now() - trainLoadedAt < 5000) return;
   trainLoadedAt = Date.now();
-  const [ds, pr] = await Promise.all([api("/api/datasets"), api("/api/train/projects")]);
+  const [ds, pr, pt, em] = await Promise.all([api("/api/datasets"), api("/api/train/projects"), api("/api/pretrained"), api("/api/embedders/custom")]);
   const sel = $("#tr-dataset"), cur = sel.value;
   sel.innerHTML = '<option value="">Νέο (με το όνομα της φωνής)</option>' + ds.map((d) => `<option value="${esc(d.name)}">${esc(d.name)} · ${d.files} αρχεία${d.seconds ? `, ${fmtSecs(d.seconds)}` : ""}</option>`).join("");
   if (cur && ds.some((d) => d.name === cur)) sel.value = cur;
-  S.datasets = ds;
-  dsInfo();
+  S.datasets = ds; S.pretrained = pt; S.customEmb = em;
+  dsInfo(); renderPretrained(); renderEmbedders();
   const running = [...S.jobs.values()].find((j) => j.kind === "train" && ["queued", "running"].includes(j.status));
   $("#tr-note").textContent = running ? `Τρέχει: ${running.stage}` : "";
-  $("#projects").innerHTML = pr.length ? `<table class="table"><thead><tr><th>Φωνή</th><th>Πρόοδος</th><th></th></tr></thead><tbody>${pr.map((p) => `
-    <tr><td><b>${esc(p.name)}</b><div class="hint">${p.sample_rate ? `${p.sample_rate / 1000}k · ` : ""}${p.index ? "με index" : "χωρίς index"}${p.in_library ? " · στη βιβλιοθήκη" : ""}</div></td>
-    <td>${p.epochs ? `${p.epochs} epochs` : p.extracted ? "έτοιμο για εκπαίδευση" : p.preprocessed ? "μισοτελειωμένο" : "—"}</td>
-    <td style="text-align:right;white-space:nowrap">
-      ${p.epochs ? `<button class="btn sm" data-pub="${esc(p.name)}">${p.in_library ? "Ενημέρωσε στη βιβλιοθήκη" : "Βάλε στη βιβλιοθήκη"}</button>` : ""}
-      ${p.extracted ? `<button class="btn sm ghost" data-cont="${esc(p.name)}">Συνέχισε</button>` : ""}
-      <button class="btn sm ghost danger" data-delp="${esc(p.name)}">Σβήσε</button></td></tr>`).join("")}</tbody></table>`
+  S.projects = pr;
+  $("#projects").innerHTML = pr.length ? pr.map((p) => `
+    <div class="proj" data-proj="${esc(p.name)}">
+      <div class="proj-head">
+        ${avatar(p.name)}
+        <div><div class="nm">${esc(p.name)}</div><div class="hint">${[p.sample_rate ? `${p.sample_rate / 1000}k` : "", p.epochs ? `${p.epochs} epochs` : p.extracted ? "έτοιμο για εκπαίδευση" : p.preprocessed ? "μόνο προεπεξεργασία" : "άδειο", p.index ? "με index" : "χωρίς index", p.in_library ? "στη βιβλιοθήκη" : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+        <div class="acts">
+          ${p.epochs ? `<button class="btn sm" data-pub="${esc(p.name)}">${p.in_library ? "Ενημέρωσε στη βιβλιοθήκη" : "Βάλε στη βιβλιοθήκη"}</button>` : ""}
+          <button class="btn sm ghost" data-load="${esc(p.name)}" title="Φέρνει τις ρυθμίσεις αυτής της εκπαίδευσης στη φόρμα">Ρυθμίσεις</button>
+          ${p.extracted ? `<button class="btn sm ghost" data-cont="${esc(p.name)}">Συνέχισε</button>` : ""}
+          ${p.has_curves || p.weights.length ? `<button class="btn sm ghost" data-open="${esc(p.name)}">Καμπύλες και epochs</button>` : ""}
+          <button class="btn sm ghost danger" data-delp="${esc(p.name)}">Σβήσε</button>
+        </div>
+      </div>
+      <div class="proj-body" style="display:none"></div>
+    </div>`).join("")
     : '<p class="hint">Δεν έχεις ξεκινήσει ακόμα εκπαίδευση.</p>';
   $$("[data-pub]").forEach((b) => b.onclick = () => act(b, async () => { const m = await api(`/api/train/${encodeURIComponent(b.dataset.pub)}/publish`, { json: {} }); await loadModels(); toast(`Η «${m.name}» είναι στη βιβλιοθήκη`, "ok"); loadTraining(); }));
   $$("[data-delp]").forEach((b) => b.onclick = () => act(b, async () => { if (!confirm(`Να σβηστούν τα αρχεία εκπαίδευσης της «${b.dataset.delp}»; (η φωνή στη βιβλιοθήκη μένει)`)) return; await api(`/api/train/${encodeURIComponent(b.dataset.delp)}`, { method: "DELETE" }); loadTraining(); }));
-  $$("[data-cont]").forEach((b) => b.onclick = () => { $("#tr-name").value = b.dataset.cont; $("#tr-go").dataset.cont = b.dataset.cont; $("#tr-go").textContent = `Συνέχισε «${b.dataset.cont}»`; $("#main").scrollTop = 0; toast("Βάλε συνολικά epochs (π.χ. περισσότερα από πριν) και πάτα «Συνέχισε»."); });
+  $$("[data-cont]").forEach((b) => b.onclick = () => act(b, async () => {
+    await loadTrainSettings(b.dataset.cont);
+    $("#tr-go").dataset.cont = b.dataset.cont; $("#tr-go").textContent = `Συνέχισε «${b.dataset.cont}»`;
+    $("#main").scrollTop = 0; toast("Βάλε συνολικά epochs (περισσότερα από πριν) και πάτα «Συνέχισε».");
+  }));
+  $$("[data-load]").forEach((b) => b.onclick = () => act(b, async () => { await loadTrainSettings(b.dataset.load); $("#main").scrollTop = 0; toast("Οι ρυθμίσεις μπήκαν στη φόρμα", "ok"); }));
+  $$("[data-open]").forEach((b) => b.onclick = () => act(b, () => toggleProject(b.dataset.open)));
+  for (const n of S.openProjects || []) if (pr.some((p) => p.name === n)) toggleProject(n, true);
+}
+const TR_FIELDS = {
+  epochs: "#tr-epochs", batch_size: "#tr-batch", save_every: "#tr-save", sample_rate: "#tr-sr", vocoder: "#tr-vocoder", f0_method: "#tr-f0",
+  cut: "#tr-cut", chunk_len: "#tr-chunk", overlap_len: "#tr-overlap", normalization: "#tr-norm", embedder_model: "#tr-emb", include_mutes: "#tr-mutes",
+  cpu_cores: "#tr-cores", gpu: "#tr-gpu", noise_filter: "#tr-noise", save_only_latest: "#tr-latest", save_every_weights: "#tr-everyw",
+  cache_gpu: "#tr-cache", checkpointing: "#tr-ckpt", cleanup: "#tr-cleanup", precision: "#tr-prec", overtrain_epochs: "#tr-over", index_algorithm: "#tr-idx",
+};
+const HP = ["learning_rate", "lr_decay", "c_mel", "c_kl", "seed", "log_interval", "g_lr_coeff", "d_lr_coeff", "d_step_per_g_step", "multiscale_mel_loss", "randomized", "bf16_adamw"];
+function trainBody() {
+  const name = ($("#tr-name").value || "").trim();
+  if (!name) throw new Error("Δώσε όνομα στη φωνή.");
+  const b = { name, dataset: $("#tr-dspath") && $("#tr-dspath").value.trim() ? "" : dsName(), dataset_path: ($("#tr-dspath") || {}).value?.trim() || "" };
+  for (const [k, id] of Object.entries(TR_FIELDS)) {
+    const el = $(id);
+    b[k] = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
+  }
+  b.sample_rate = +b.sample_rate;
+  b.pretrained = S.trPre || "default";
+  b.pretrained_custom = $("#tr-pre-sel").value;
+  if (b.pretrained === "custom" && !b.pretrained_custom) throw new Error("Πρόσθεσε ή διάλεξε δικά σου pretrained, ή γύρνα στα «Προεπιλεγμένα».");
+  for (const k of HP) {
+    const v = $(`#hp-${k}`).value;
+    if (v === "") continue;
+    b[k] = ["multiscale_mel_loss", "randomized", "bf16_adamw"].includes(k) ? v === "1" : +v;
+  }
+  b.fresh = $("#tr-fresh").checked;
+  const rates = { "HiFi-GAN": [32000, 40000, 48000], RefineGAN: [24000, 32000] }[b.vocoder];
+  if (!rates.includes(b.sample_rate)) throw new Error(`Ο ${b.vocoder} δουλεύει μόνο με ${rates.map((r) => `${r / 1000}k`).join(" ή ")}. Άλλαξε το sample rate.`);
+  return b;
+}
+async function loadTrainSettings(name) {
+  const st = await api(`/api/train/${encodeURIComponent(name)}/settings`);
+  $("#tr-name").value = name;
+  for (const [k, id] of Object.entries(TR_FIELDS)) {
+    if (st[k] === undefined || st[k] === null) continue;
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = !!st[k]; else el.value = st[k];
+    el.dispatchEvent(new Event("input"));
+  }
+  for (const k of HP) { const el = $(`#hp-${k}`); el.value = st[k] === undefined || st[k] === null ? "" : typeof st[k] === "boolean" ? (st[k] ? "1" : "0") : st[k]; }
+  if (st.pretrained) setTrPre(st.pretrained === true ? "default" : st.pretrained === false ? "none" : st.pretrained);
+  if (st.pretrained_custom) $("#tr-pre-sel").value = st.pretrained_custom;
+  if (st.dataset && [...$("#tr-dataset").options].some((o) => o.value === st.dataset)) $("#tr-dataset").value = st.dataset;
+  if ($("#tr-dspath")) $("#tr-dspath").value = st.dataset_path || "";
+  dsInfo(); batchHint();
+}
+function setTrPre(m) {
+  S.trPre = m;
+  $$("#tr-pre-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === m));
+  $("#tr-pre-custom").style.display = m === "custom" ? "" : "none";
+  $("#tr-pre-note").textContent = m === "default" ? "Τα pretrained του RVC v2 για το sample rate και τον vocoder που διάλεξες. Κατεβαίνουν μόνα τους την πρώτη φορά."
+    : m === "custom" ? "Δικά σου pretrained (π.χ. από την κοινότητα του RVC). Πρέπει να έχουν το ίδιο sample rate με την εκπαίδευση."
+    : "Χωρίς pretrained: η φωνή μαθαίνεται από το μηδέν. Θέλει πολύ περισσότερα epochs και μεγάλο dataset.";
+}
+function renderPretrained() {
+  const l = S.pretrained || [];
+  const v = $("#tr-pre-sel").value;
+  $("#tr-pre-sel").innerHTML = l.length ? l.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${p.sample_rate ? `${p.sample_rate / 1000}k` : "?"} · ${esc(p.vocoder)}</option>`).join("") : '<option value="">Δεν έχεις προσθέσει ακόμα</option>';
+  if (v && l.some((p) => p.id === v)) $("#tr-pre-sel").value = v;
+  $("#pt-list").innerHTML = l.length ? `<table class="weights">${l.map((p) => `<tr><td><b>${esc(p.name)}</b> <span class="hint">${p.sample_rate ? `${p.sample_rate / 1000}k` : ""} · ${esc(p.vocoder)} · ${p.size_mb} MB</span></td><td><button class="btn sm ghost danger" data-ptdel="${esc(p.id)}">Σβήσε</button></td></tr>`).join("")}</table>` : "";
+  $$("[data-ptdel]").forEach((b) => b.onclick = () => act(b, async () => { if (!confirm("Να σβηστούν αυτά τα pretrained;")) return; await api(`/api/pretrained/${encodeURIComponent(b.dataset.ptdel)}`, { method: "DELETE" }); loadTraining(); }));
+}
+function renderEmbedders() {
+  const sel = $("#tr-emb"), v = sel.value || "contentvec";
+  const base = (S.state && S.state.choices && S.state.choices.embedders) || ["contentvec"];
+  const custom = S.customEmb || [];
+  sel.innerHTML = base.map((x) => `<option value="${esc(x)}">${esc(x)}${x === "contentvec" ? " (προτεινόμενο)" : ""}</option>`).join("")
+    + (custom.length ? `<optgroup label="Δικοί μου">${custom.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>` : "");
+  if ([...sel.options].some((o) => o.value === v)) sel.value = v;
+  $("#em-list").innerHTML = custom.length ? `<table class="weights">${custom.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td><button class="btn sm ghost danger" data-emdel="${esc(x.id)}">Σβήσε</button></td></tr>`).join("")}</table>` : "";
+  $$("[data-emdel]").forEach((b) => b.onclick = () => act(b, async () => { if (!confirm("Να σβηστεί ο embedder;")) return; await api(`/api/embedders/custom/${encodeURIComponent(b.dataset.emdel)}`, { method: "DELETE" }); loadTraining(); }));
+}
+function batchHint() {
+  const g = S.state && S.state.gpu && S.state.gpu.gpus && S.state.gpu.gpus[0];
+  const b = +$("#tr-batch").value;
+  if (!g) { $("#tr-batch-hint").textContent = "Δεν βρέθηκε κάρτα NVIDIA: η εκπαίδευση στον επεξεργαστή είναι πάρα πολύ αργή."; return; }
+  const v = g.vram_gb, rec = v <= 6 ? 2 : v <= 8 ? 6 : v <= 12 ? 8 : v <= 16 ? 12 : v <= 24 ? 20 : 32;
+  $("#tr-batch-hint").textContent = `${g.name}, ${v} GB: προτεινόμενο batch έως ${rec}.${b > rec ? " Με αυτό που έβαλες μπορεί να μη φτάσει η μνήμη." : ""}`;
+}
+async function toggleProject(name, keep) {
+  const box = $(`[data-proj="${CSS.escape(name)}"] .proj-body`);
+  if (!box) return;
+  S.openProjects = S.openProjects || new Set();
+  if (box.style.display !== "none" && !keep) { box.style.display = "none"; S.openProjects.delete(name); return; }
+  S.openProjects.add(name);
+  box.style.display = "";
+  const p = (S.projects || []).find((x) => x.name === name) || { weights: [] };
+  const c = await api(`/api/train/${encodeURIComponent(name)}/curves`);
+  const tags = Object.keys(c.curves);
+  const label = { "loss/g/total": "Συνολικό loss (G)", "loss/g/mel": "Mel loss", "loss/g/kl": "KL loss", "loss/g/fm": "Feature matching", "loss/g/adv": "Adversarial (G)", "loss/d/adv": "Discriminator", "learning_rate": "Learning rate" };
+  const cur = box.dataset.tag && tags.includes(box.dataset.tag) ? box.dataset.tag : (tags.includes("loss/g/mel") ? "loss/g/mel" : tags[0]);
+  box.dataset.tag = cur || "";
+  const ws = [...p.weights].reverse();
+  box.innerHTML = `
+    ${tags.length ? `<div><div class="curve-tabs">${tags.map((t) => `<button data-tag="${esc(t)}" class="${t === cur ? "on" : ""}">${esc(label[t] || t)}</button>`).join("")}</div>${curveSvg(c.curves[cur] || [])}
+      <p class="hint">Το «Mel loss» δείχνει πόσο μοιάζει η φωνή. Όσο πέφτει, βελτιώνεται. Αν σταματήσει να πέφτει ή ανεβαίνει για πολλά epochs, ίσως έχει αρχίσει υπερεκπαίδευση.</p></div>`
+      : '<p class="hint">Οι καμπύλες εμφανίζονται μόλις ξεκινήσει η εκπαίδευση.</p>'}
+    ${c.samples.length ? `<div><div class="hint" style="margin-bottom:6px">Πώς ακούγεται σε κάθε αποθήκευση (δείγμα από το dataset)</div><div class="samples">${c.samples.slice(-12).reverse().map((s) => `<div><span>βήμα ${s.step}</span><audio controls preload="none" src="/api/train/${encodeURIComponent(name)}/sample/${s.step}"></audio></div>`).join("")}</div></div>` : ""}
+    ${ws.length ? `<div><div class="hint" style="margin-bottom:6px">Αποθηκευμένα epochs</div><table class="weights">${ws.map((w) => `<tr><td>epoch <b>${w.epoch}</b> <span class="hint">${esc(w.name)} · ${w.mb} MB</span></td><td><button class="btn sm ghost" data-pubw="${esc(w.name)}" data-ep="${w.epoch}">Βάλε στη βιβλιοθήκη ως «${esc(name)} e${w.epoch}»</button></td></tr>`).join("")}</table></div>` : ""}`;
+  $$(".curve-tabs button", box).forEach((b) => b.onclick = () => { box.dataset.tag = b.dataset.tag; toggleProject(name, true); });
+  $$("[data-pubw]", box).forEach((b) => b.onclick = () => act(b, async () => {
+    const m = await api(`/api/train/${encodeURIComponent(name)}/publish`, { json: { weight: b.dataset.pubw, as_name: `${name} e${b.dataset.ep}` } });
+    await loadModels(); toast(`Η «${m.name}» μπήκε στη βιβλιοθήκη: δοκίμασέ τη στη Μετατροπή`, "ok");
+  }));
+}
+function curveSvg(pts) {
+  if (pts.length < 2) return '<p class="hint">Λίγα σημεία ακόμα.</p>';
+  const W = 900, H = 220, L = 52, R = 10, T = 10, B = 26;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const sorted = [...ys].sort((a, b) => a - b);
+  const y0 = sorted[Math.floor(sorted.length * 0.02)], y1 = sorted[Math.ceil(sorted.length * 0.98) - 1];
+  const sx = (x) => L + (x - x0) / Math.max(1e-9, x1 - x0) * (W - L - R);
+  const sy = (y) => T + (1 - (Math.min(y1, Math.max(y0, y)) - y0) / Math.max(1e-9, y1 - y0)) * (H - T - B);
+  const fmt = (v) => Math.abs(v) < 0.01 && v !== 0 ? v.toExponential(1) : v.toFixed(v < 10 ? 3 : 1);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
+  const k = Math.max(1, Math.round(pts.length / 25));
+  const sm = pts.map((p, i) => { const a = pts.slice(Math.max(0, i - k), i + k + 1); return [p[0], a.reduce((s, q) => s + q[1], 0) / a.length]; });
+  const ds = sm.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => { const y = y0 + f * (y1 - y0); return `<line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}"/><text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end">${fmt(y)}</text>`; }).join("");
+  return `<svg class="curve" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Καμπύλη εκπαίδευσης"><g class="grid">${grid}</g>
+    <path d="${d}" fill="none" stroke="var(--out)" stroke-opacity=".3" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+    <path d="${ds}" fill="none" stroke="var(--out)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+    <text x="${L}" y="${H - 6}">βήμα ${x0}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">βήμα ${x1}</text></svg>`;
 }
 function dsName() { return $("#tr-dataset").value || ($("#tr-name").value || "").trim(); }
 function dsInfo() {
   const n = dsName();
   const d = (S.datasets || []).find((x) => x.name === n);
+  if ($("#tr-dspath") && $("#tr-dspath").value.trim()) { $("#ds-info").textContent = `Θα χρησιμοποιηθεί ο φάκελος: ${$("#tr-dspath").value.trim()}`; return; }
   $("#ds-info").textContent = !n ? "Δώσε πρώτα όνομα στη φωνή." : d ? `Dataset «${d.name}»: ${d.files} αρχεία${d.seconds ? `, ${fmtSecs(d.seconds)} ήχου` : ""}. ${d.seconds && d.seconds < 300 ? "Λίγο: ιδανικά 10–30 λεπτά." : ""}` : `Το dataset «${n}» είναι άδειο.`;
 }
 function initTrain() {
   $("#tr-name").addEventListener("input", () => { dsInfo(); delete $("#tr-go").dataset.cont; $("#tr-go").textContent = "Ξεκίνα εκπαίδευση"; });
   $("#tr-dataset").onchange = dsInfo;
+  if ($("#tr-dspath")) $("#tr-dspath").addEventListener("input", dsInfo);
+  $("#tr-batch").addEventListener("input", batchHint);
+  $("#tr-vocoder").onchange = () => { const r = $("#tr-vocoder").value === "RefineGAN" ? ["24000", "32000"] : ["32000", "40000", "48000"]; if (!r.includes($("#tr-sr").value)) $("#tr-sr").value = r[r.length - 1]; };
+  $("#tr-sr").onchange = () => { if ($("#tr-sr").value === "24000") $("#tr-vocoder").value = "RefineGAN"; if ($("#tr-sr").value === "40000" || $("#tr-sr").value === "48000") $("#tr-vocoder").value = "HiFi-GAN"; };
+  $$("#tr-pre-mode button").forEach((b) => b.onclick = () => setTrPre(b.dataset.v));
+  setTrPre("default");
   bindDrop($('[data-drop="ds"]'), async (files) => {
     const n = dsName();
     if (!n) return toast("Δώσε πρώτα όνομα στη φωνή.", "bad");
@@ -941,20 +1141,51 @@ function initTrain() {
       await loadTraining(); $("#tr-dataset").value = r.name; dsInfo();
     });
   });
-  $("#tr-go").onclick = (e) => act(null, async () => {
-    const name = ($("#tr-name").value || "").trim();
-    if (!name) throw new Error("Δώσε όνομα στη φωνή.");
+  // δικά μου pretrained
+  const PT = { G: null, D: null };
+  const ptBtn = (k) => { const f = PT[k]; $(`#pt-${k.toLowerCase()} span`).textContent = f ? `${k}: ${f.name}` : `Αρχείο ${k} (.pth)`; $(`#pt-${k.toLowerCase()}`).classList.toggle("on", !!f); };
+  for (const k of ["G", "D"]) $(`#pt-${k.toLowerCase()}`).onclick = () => pickFiles(".pth,.pt", false, (fs) => { PT[k] = fs[0] || null; ptBtn(k); });
+  $("#pt-up").onclick = (e) => act(e.target, async () => {
+    const name = $("#pt-name").value.trim();
+    if (!name) throw new Error("Δώσε όνομα στα pretrained.");
+    if (!PT.G || !PT.D) throw new Error("Διάλεξε και τα δύο αρχεία: G και D.");
+    const files = [];
+    for (const k of ["G", "D"]) files.push({ ...(await stage(PT[k], (p) => { e.target.textContent = `Ανέβασμα ${k} · ${Math.round(p * 100)}%`; })), kind: k });
+    e.target.textContent = "Ανέβασε";
+    const r = await api("/api/pretrained/staged", { json: { name, sample_rate: $("#pt-sr").value || null, vocoder: $("#pt-voc").value, files } });
+    PT.G = PT.D = null; ptBtn("G"); ptBtn("D");
+    await loadTraining(); $("#tr-pre-sel").value = r.id; toast(`Τα pretrained «${r.name}» είναι έτοιμα`, "ok");
+  });
+  $("#pt-dl").onclick = (e) => {
+    const name = $("#pt-name").value.trim();
+    if (!name) return toast("Δώσε όνομα στα pretrained.", "bad");
+    submitJob(e.target, "/api/pretrained/download", { name, g_url: $("#pt-gurl").value.trim(), d_url: $("#pt-durl").value.trim(), sample_rate: $("#pt-sr").value || null, vocoder: $("#pt-voc").value });
+  };
+  // δικός μου embedder
+  $("#em-up").onclick = (e) => {
+    const name = $("#em-name").value.trim();
+    if (!name) return toast("Δώσε όνομα στον embedder.", "bad");
+    pickFiles(".bin,.json,.zip,.pt,.pth", true, (fs) => act(e.target, async () => {
+      const files = [];
+      for (const f of fs) files.push(await stage(f));
+      await api("/api/embedders/custom/staged", { json: { name, files } });
+      await loadTraining(); $("#tr-emb").value = name; toast(`Ο embedder «${name}» προστέθηκε`, "ok");
+    }));
+  };
+  $("#tr-go").onclick = () => act(null, async () => {
+    const body = trainBody();
     const cont = $("#tr-go").dataset.cont;
-    const body = {
-      name, dataset: dsName(), epochs: +$("#tr-epochs").value, batch_size: +$("#tr-batch").value, save_every: +$("#tr-save").value,
-      sample_rate: +$("#tr-sr").value, vocoder: $("#tr-vocoder").value, f0_method: $("#tr-f0").value, embedder_model: $("#tr-emb").value,
-      cut: $("#tr-cut").value, normalization: $("#tr-norm").value, include_mutes: +$("#tr-mutes").value, gpu: $("#tr-gpu").value,
-      pretrained: $("#tr-pre").checked, noise_filter: $("#tr-noise").checked, cache_gpu: $("#tr-cache").checked, checkpointing: $("#tr-ckpt").checked, fresh: $("#tr-fresh").checked,
-    };
     if (cont) body.steps = ["train", "index", "publish"];
-    await submitJob(e.target, "/api/train", body);
+    await submitJob($("#tr-go"), "/api/train", body);
     loadTraining();
   });
+  $$("[data-step]").forEach((b) => b.onclick = () => act(null, async () => {
+    const body = trainBody();
+    body.steps = [b.dataset.step];
+    await submitJob(b, `/api/train/${encodeURIComponent(body.name)}/steps`, body);
+    loadTraining();
+  }));
+  batchHint();
 }
 
 /* ------------------------------------------------------------------ ρυθμίσεις */

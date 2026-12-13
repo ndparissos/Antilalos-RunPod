@@ -17,7 +17,7 @@
    - Container Image: `ghcr.io/ndparissos/antilalos-runpod:latest`
    - Container Registry Credentials: `ghcr`
    - Container Disk: `20` GB
-   - Volume Disk: `40` GB μόνο με RVC, `80` GB αν θα βάλεις και τις μηχανές zero-shot (Seed-VC, Vevo2, SoulX-Singer). Volume Mount Path: `/workspace`
+   - Volume Disk: `40` GB μόνο με RVC, `80` GB αν θα βάλεις και τις μηχανές zero-shot (Seed-VC, Vevo2, SoulX-Singer, MeanVC2). Volume Mount Path: `/workspace`
    - Expose HTTP Ports: `7870`
    - Environment Variables: **`ANTILALOS_PASSWORD`** = κωδικός με 10+ χαρακτήρες (**υποχρεωτικό**, γιατί το link του RunPod είναι δημόσιο)
 
@@ -32,7 +32,7 @@
 
 ## Μηχανές zero-shot
 
-Από τη σελίδα **Μηχανές** εγκαθιστάς Seed-VC, Vevo2 και SoulX-Singer. Μπαίνουν στο `/workspace/antilalos/engines`,
+Από τη σελίδα **Μηχανές** εγκαθιστάς Seed-VC, Vevo2, SoulX-Singer και MeanVC2. Μπαίνουν στο `/workspace/antilalos/engines`,
 οπότε μένουν και στο επόμενο pod (με Stop ή Network Volume). Η πρώτη εγκατάσταση κάθε μηχανής παίρνει 5–10 λεπτά.
 
 ## Live στο RunPod
@@ -43,5 +43,7 @@
   στην Ευρώπη (π.χ. EU-RO, EU-SE, EU-CZ) για το μικρότερο ping. Η εφαρμογή δείχνει ζωντανά από τι αποτελείται η καθυστέρηση.
 - Ο browser δίνει μικρόφωνο μόνο σε https: άνοιγε πάντα από το link του RunPod (`https://…proxy.runpod.net`).
 - Οι «Συσκευές ήχου Windows» δεν υπάρχουν εδώ, γιατί το pod δεν έχει ηχεία ή μικρόφωνο.
+- Live γίνεται με φωνή RVC ή με δείγμα φωνής μέσω Seed-VC (καλύτερη ομοιότητα) ή MeanVC2 (η πιο μικρή καθυστέρηση).
+  Σε κάρτα σαν τη 4090 το Seed-VC δουλεύει άνετα με 10 βήματα.
 
 Τι άλλαξε σε κάθε έκδοση: **CHANGELOG.md**.
