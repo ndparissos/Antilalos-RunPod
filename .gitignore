@@ -1,0 +1,14 @@
+data/
+.venv/
+__pycache__/
+*.pyc
+engine/rvc/models/predictors/*.pt
+engine/rvc/models/predictors/*.onnx
+engine/rvc/models/embedders/*/
+!engine/rvc/models/embedders/embedders_custom/
+engine/rvc/models/pretraineds/**/*.pth
+engine/rvc/models/formant/*
+!engine/rvc/models/**/.gitkeep
+engine/logs/zips/
+engine/assets/infer_pid.txt
+.ruff_cache/

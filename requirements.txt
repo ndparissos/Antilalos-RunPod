@@ -1,0 +1,39 @@
+# Η μηχανή (Applio, δες engine/requirements-engine.txt) + η εφαρμογή.
+# Το PyTorch (torch/torchaudio 2.11.0) μπαίνει χωριστά, από το index της NVIDIA (cu128).
+numpy==2.4.6
+requests==2.34.2
+tqdm==4.68.4
+faiss-cpu==1.14.3
+librosa==0.11.0
+scipy==1.18.0
+soundfile==0.14.0
+stftpitchshift==2.0
+soxr==1.1.0
+torchcrepe==0.0.24
+torchfcpe==0.0.4
+einops==0.8.2
+transformers==5.13.1
+matplotlib==3.11.0
+tensorboard==2.21.0
+onnx==1.23.1
+onnxruntime>=1.17.0; sys_platform != "win32"
+onnxruntime-gpu==1.22.0; sys_platform == "win32"
+nvidia-cublas-cu12==12.9.2.10; sys_platform == "win32"
+nvidia-cuda-runtime-cu12==12.9.79; sys_platform == "win32"
+nvidia-cudnn-cu12==9.26.0.51; sys_platform == "win32"
+nvidia-cufft-cu12==11.4.1.4; sys_platform == "win32"
+edge-tts==7.3.1
+beautifulsoup4==4.15.0
+sounddevice==0.5.5
+webrtcvad-wheels==2.0.14
+psutil==7.2.2
+click==8.1.8
+
+# διαχωρισμός φωνής/μουσικής (μοντέλα Roformer του UVR)
+audio-separator==0.49.1
+
+# η εφαρμογή
+fastapi>=0.115
+uvicorn[standard]>=0.30
+websockets>=13.0
+python-multipart>=0.0.9

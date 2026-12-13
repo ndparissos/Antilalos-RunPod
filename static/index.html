@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Αντίλαλος</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2317121c'/%3E%3Cpath d='M5 16c3 0 3-7 6-7s3 14 6 14 3-10 6-10 3 3 4 3' fill='none' stroke='%23ff5fa8' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Μενού">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16c3 0 3-7 6-7s3 14 6 14 3-10 6-10" fill="none" stroke="#6ee7f0" stroke-width="2.6" stroke-linecap="round"/><path d="M15 23c3 0 3-10 6-10s3 3 4 3 2-5 4-5" fill="none" stroke="#ff5fa8" stroke-width="2.6" stroke-linecap="round"/></svg>
+      Αντίλαλος
+    </div>
+    <div id="nav"></div>
+    <div class="spacer"></div>
+    <div class="sys" id="sys"></div>
+  </nav>
+
+  <main id="main">
+    <!-- =================================================== ΦΩΝΕΣ -->
+    <section class="page" data-page="voices">
+      <div class="page-head">
+        <div class="grow"><h1>Φωνές</h1><p>Τα μοντέλα RVC σου (.pth με το .index τους). Διάλεξε μία και χρησιμοποίησέ τη παντού.</p></div>
+      </div>
+      <div class="banner hide" id="setup-banner"></div>
+      <div class="block">
+        <h2>Πρόσθεσε φωνές</h2>
+        <div class="drop" id="drop-models" tabindex="0" role="button">
+          <b>Ρίξε εδώ .pth, .index ή .zip</b><br>ή πάτα για να τα διαλέξεις. Βάλε το .pth και το .index μαζί για να ταιριάξουν μόνα τους.
+        </div>
+        <input type="file" id="in-models" multiple accept=".pth,.index,.zip" hidden>
+        <div class="grid2" style="margin-top:16px">
+          <label class="f"><span>Κατέβασμα από link (Hugging Face, Google Drive, κ.λπ.)</span>
+            <div class="row"><input type="url" id="dl-url" placeholder="https://huggingface.co/…/φωνή.zip" style="flex:1"><button class="btn" id="dl-go">Κατέβασε</button></div>
+          </label>
+          <label class="f local-only"><span>Από φάκελο του υπολογιστή (π.χ. το παλιό σου RVC)</span>
+            <div class="row"><input type="text" id="scan-path" placeholder="C:\RVC\Retrieval-based-Voice-Conversion-WebUI" style="flex:1"><button class="btn" id="scan-go">Βρες φωνές</button></div>
+          </label>
+        </div>
+      </div>
+      <div class="block">
+        <h2>Η βιβλιοθήκη σου <small id="voices-count"></small></h2>
+        <div class="row" style="margin-bottom:8px"><input type="text" id="voice-filter" placeholder="Αναζήτηση…" style="max-width:320px"></div>
+        <div class="voices" id="voices"></div>
+      </div>
+    </section>
+
+    <!-- =================================================== ΜΕΤΑΤΡΟΠΗ -->
+    <section class="page" data-page="convert">
+      <div class="page-head">
+        <div class="grow"><h1>Μετατροπή αρχείου</h1><p>Ανέβασε ηχογράφηση ή τραγούδι και άλλαξε τη φωνή.</p></div>
+        <div class="voice-pick" data-voice-pick></div>
+      </div>
+      <div class="block">
+        <div class="seg" id="conv-mode">
+          <button class="on" data-v="voice">Φωνή / ομιλία</button>
+          <button data-v="song">Τραγούδι με μουσική</button>
+        </div>
+        <p class="hint" id="conv-mode-hint" style="margin:10px 0 0"></p>
+      </div>
+      <div class="block">
+        <h2>Αρχεία</h2>
+        <div class="drop" data-drop="conv" tabindex="0" role="button"><b>Ρίξε εδώ αρχεία ήχου ή βίντεο</b><br>wav, mp3, flac, m4a, ogg, mp4… Πολλά μαζί γίνονται ένα-ένα.</div>
+        <div class="files" data-files="conv"></div>
+      </div>
+      <div class="block">
+        <h2>Τόνος</h2>
+        <div data-pitch="conv"></div>
+        <div id="song-opts" style="display:none;margin-top:20px">
+          <div class="grid2">
+            <label class="check"><input type="checkbox" id="song-shift"><span>Άλλαξε και τη μουσική στον ίδιο τόνο<small>Για να ταιριάζει η φωνή με τη μουσική όταν αλλάζεις τόνο.</small></span></label>
+            <label class="check"><input type="checkbox" id="song-karaoke"><span>Μόνο η κύρια φωνή<small>Οι δεύτερες φωνές μένουν όπως είναι (αργεί λίγο παραπάνω).</small></span></label>
+            <label class="check"><input type="checkbox" id="song-dereverb" checked><span>Αφαίρεση reverb πριν τη μετατροπή<small>Καθαρότερο αποτέλεσμα στα περισσότερα τραγούδια.</small></span></label>
+            <label class="check"><input type="checkbox" id="song-keep"><span>Κράτα και την αρχική φωνή χωριστά</span></label>
+          </div>
+          <div class="grid3" style="margin-top:16px">
+            <label class="f"><span>Ένταση νέας φωνής <output data-for="g-voc"></output></span><input type="range" id="g-voc" min="-12" max="12" step="0.5" value="0"></label>
+            <label class="f"><span>Ένταση μουσικής <output data-for="g-inst"></output></span><input type="range" id="g-inst" min="-12" max="12" step="0.5" value="0"></label>
+            <label class="f"><span>Δεύτερες φωνές <output data-for="g-back"></output></span><input type="range" id="g-back" min="-20" max="6" step="0.5" value="-3"></label>
+          </div>
+        </div>
+        <div id="voice-opts" class="grid2" style="margin-top:20px">
+          <label class="check"><input type="checkbox" id="conv-dereverb"><span>Αφαίρεση reverb<small>Για ηχογραφήσεις σε δωμάτιο με αντήχηση.</small></span></label>
+          <label class="check"><input type="checkbox" id="conv-denoise"><span>Αφαίρεση θορύβου<small>Για βουητό, αέρα ή θόρυβο από πίσω.</small></span></label>
+        </div>
+        <div data-opts="conv"></div>
+      </div>
+      <div class="row"><button class="btn go" id="conv-go">Μετάτρεψε</button><span class="hint" id="conv-note"></span></div>
+    </section>
+
+    <!-- =================================================== LIVE -->
+    <section class="page" data-page="live">
+      <div class="page-head">
+        <div class="grow"><h1>Live</h1><p id="live-sub">Μιλάς στο μικρόφωνο και ακούγεσαι με την άλλη φωνή.</p></div>
+        <div class="voice-pick" data-voice-pick></div>
+      </div>
+      <div class="block">
+        <div class="seg local-only" id="live-mode" style="margin-bottom:16px">
+          <button class="on" data-v="browser">Από τον browser</button>
+          <button data-v="devices">Συσκευές ήχου Windows</button>
+        </div>
+        <div class="live-stage">
+          <canvas id="scope" width="1600" height="520"></canvas>
+          <div class="live-hud">
+            <div class="legend">
+              <span><i style="background:var(--in)"></i>η φωνή σου</span>
+              <span><i style="background:var(--out)"></i>η νέα φωνή</span>
+            </div>
+            <div class="lat"><div class="ms" id="lat-ms">—<small>ms</small></div><div class="parts" id="lat-parts">συνολική καθυστέρηση</div></div>
+          </div>
+          <div class="live-msg" id="live-msg">Πάτα το κουμπί για να ξεκινήσεις</div>
+        </div>
+        <div class="live-bar">
+          <button class="live-btn" id="live-go" aria-label="Έναρξη live"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+          <div style="min-width:150px"><div style="font-weight:650" id="live-state">Σταματημένο</div><div class="hint" id="live-detail"></div></div>
+          <div class="meter" title="Ένταση μικροφώνου"><i id="mic-meter"></i></div>
+          <span style="flex:1"></span>
+          <button class="btn rec" id="live-rec" disabled><span class="dot"></span><span>Ηχογράφηση</span></button>
+        </div>
+      </div>
+      <div class="block" id="live-io-browser">
+        <h2>Ήχος</h2>
+        <div class="grid2">
+          <label class="f"><span>Μικρόφωνο</span><select id="lv-mic"></select></label>
+          <label class="f"><span>Έξοδος (ηχεία, ακουστικά ή VB-Cable)</span><select id="lv-sink"></select></label>
+        </div>
+        <p class="hint">Για Discord/OBS/Zoom: βάλε έξοδο «CABLE Input» (VB-Audio Virtual Cable) και στο Discord μικρόφωνο «CABLE Output». Φόρα ακουστικά για να μην ξαναπιάνει το μικρόφωνο τη νέα φωνή.</p>
+      </div>
+      <div class="block local-only" id="live-io-devices" style="display:none">
+        <h2>Συσκευές ήχου Windows</h2>
+        <div class="grid3">
+          <label class="f"><span>Είσοδος</span><select id="dv-in"></select></label>
+          <label class="f"><span>Έξοδος</span><select id="dv-out"></select></label>
+          <label class="f"><span>Παρακολούθηση (προαιρετικό)</span><select id="dv-mon"></select></label>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" id="dv-refresh">Ανανέωση συσκευών</button><label class="check"><input type="checkbox" id="dv-excl"><span>WASAPI exclusive (λιγότερη καθυστέρηση)</span></label></div>
+      </div>
+      <div class="block">
+        <h2>Φωνή <small>αλλάζουν ενώ μιλάς</small></h2>
+        <div data-pitch="live"></div>
+        <div class="grid3" style="margin-top:18px">
+          <label class="f"><span>Ομοιότητα (index) <output data-for="lv-index"></output></span><input type="range" id="lv-index" min="0" max="1" step="0.05" value="0.5"></label>
+          <label class="f"><span>Προστασία συμφώνων <output data-for="lv-protect"></output></span><input type="range" id="lv-protect" min="0" max="0.5" step="0.01" value="0.33"></label>
+          <label class="f"><span>Ένταση μικροφώνου <output data-for="lv-gain"></output></span><input type="range" id="lv-gain" min="0" max="200" step="5" value="100"></label>
+          <label class="f"><span>Ένταση εξόδου <output data-for="lv-outgain"></output></span><input type="range" id="lv-outgain" min="0" max="200" step="5" value="100"></label>
+          <label class="f"><span>Όριο σιωπής (dB) <output data-for="lv-silence"></output></span><input type="range" id="lv-silence" min="-90" max="-20" step="1" value="-55"></label>
+          <label class="f"><span>Ακολουθία έντασης <output data-for="lv-env"></output></span><input type="range" id="lv-env" min="0" max="1" step="0.05" value="1"></label>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <label class="check"><input type="checkbox" id="lv-vad" checked><span>Σίγαση όταν δεν μιλάς (VAD)<small>Κόβει τον θόρυβο ανάμεσα στις φράσεις.</small></span></label>
+          <label class="check"><input type="checkbox" id="lv-autotune"><span>Autotune</span></label>
+        </div>
+        <details class="adv">
+          <summary>Καθυστέρηση και ποιότητα</summary>
+          <div class="grid3">
+            <label class="f"><span>Μέγεθος κομματιού (ms) <output data-for="lv-chunk"></output></span><input type="range" id="lv-chunk" min="80" max="1000" step="10" value="250"></label>
+            <label class="f"><span>Crossfade (s) <output data-for="lv-xfade"></output></span><input type="range" id="lv-xfade" min="0.02" max="0.3" step="0.01" value="0.08"></label>
+            <label class="f"><span>Επιπλέον context (s) <output data-for="lv-extra"></output></span><input type="range" id="lv-extra" min="0" max="2" step="0.1" value="0.5"></label>
+            <label class="f"><span>Αλγόριθμος pitch</span><select id="lv-f0"></select></label>
+            <label class="check" style="align-self:end"><input type="checkbox" id="lv-auto"><span>Αυτόματο μέγεθος κομματιού<small>Το βρίσκει με βάση την ταχύτητα της κάρτας.</small></span></label>
+          </div>
+          <p class="hint">Μικρότερο κομμάτι = λιγότερη καθυστέρηση, αλλά η κάρτα πρέπει να προλαβαίνει. Αν ακούς κοψίματα, μεγάλωσέ το. Οι αλλαγές εδώ ισχύουν στο επόμενο ξεκίνημα.</p>
+        </details>
+      </div>
+      <div class="block">
+        <h2>Ηχογραφήσεις live</h2>
+        <div id="recordings"></div>
+      </div>
+    </section>
+
+    <!-- =================================================== ΚΕΙΜΕΝΟ -->
+    <section class="page" data-page="tts">
+      <div class="page-head">
+        <div class="grow"><h1>Κείμενο σε φωνή</h1><p>Γράφεις κείμενο, το διαβάζει μια συνθετική φωνή και μετά το περνάει από τη φωνή RVC σου.</p></div>
+        <div class="voice-pick" data-voice-pick></div>
+      </div>
+      <div class="block">
+        <label class="f"><span>Κείμενο</span><textarea id="tts-text" placeholder="Γράψε εδώ τι θέλεις να ειπωθεί…"></textarea></label>
+        <div class="grid2" style="margin-top:14px">
+          <label class="f"><span>Βασική φωνή (Edge TTS)</span><select id="tts-voice"></select></label>
+          <label class="f"><span>Ταχύτητα <output data-for="tts-rate"></output></span><input type="range" id="tts-rate" min="-50" max="50" step="5" value="0"></label>
+        </div>
+        <label class="check" style="margin-top:14px"><input type="checkbox" id="tts-rvc" checked><span>Πέρασέ το από τη φωνή RVC που έχω διαλέξει</span></label>
+      </div>
+      <div class="block"><h2>Τόνος</h2><div data-pitch="tts"></div><div data-opts="tts"></div></div>
+      <div class="row"><button class="btn go" id="tts-go">Δημιούργησε</button><span class="hint">Το TTS θέλει σύνδεση στο internet.</span></div>
+    </section>
+
+    <!-- =================================================== ΔΙΑΧΩΡΙΣΜΟΣ -->
+    <section class="page" data-page="separate">
+      <div class="page-head">
+        <div class="grow"><h1>Διαχωρισμός</h1><p>Χωρίζει ένα τραγούδι σε φωνή και μουσική, με τα μοντέλα Roformer του UVR.</p></div>
+      </div>
+      <div class="block">
+        <div class="drop" data-drop="sep" tabindex="0" role="button"><b>Ρίξε εδώ τραγούδια</b><br>ή πάτα για να τα διαλέξεις</div>
+        <div class="files" data-files="sep"></div>
+      </div>
+      <div class="block">
+        <div class="grid2">
+          <label class="f"><span>Μοντέλο</span><select id="sep-model"></select></label>
+          <label class="f"><span>Μορφή αρχείων</span><select id="sep-format" data-formats></select></label>
+          <label class="check"><input type="checkbox" id="sep-karaoke"><span>Χώρισε και τις δεύτερες φωνές</span></label>
+          <label class="check"><input type="checkbox" id="sep-dereverb"><span>Φωνή χωρίς reverb</span></label>
+        </div>
+        <p class="hint">Την πρώτη φορά κάθε μοντέλο κατεβαίνει (200–900 MB).</p>
+      </div>
+      <div class="row"><button class="btn go" id="sep-go">Χώρισε</button></div>
+    </section>
+
+    <!-- =================================================== ΕΚΠΑΙΔΕΥΣΗ -->
+    <section class="page" data-page="train">
+      <div class="page-head">
+        <div class="grow"><h1>Εκπαίδευση</h1><p>Φτιάξε δική σου φωνή από 10–30 λεπτά καθαρής ηχογράφησης.</p></div>
+      </div>
+      <div class="block">
+        <h2>1. Όνομα και dataset</h2>
+        <div class="grid2">
+          <label class="f"><span>Όνομα φωνής</span><input type="text" id="tr-name" placeholder="π.χ. Νίκος"></label>
+          <label class="f"><span>Dataset</span><select id="tr-dataset"></select></label>
+        </div>
+        <div class="drop" data-drop="ds" tabindex="0" role="button" style="margin-top:14px"><b>Ρίξε εδώ τις ηχογραφήσεις της φωνής</b><br>wav/mp3/flac ή ένα .zip. Μόνο η φωνή, χωρίς μουσική (αν έχει, πέρασέ τες πρώτα από τον Διαχωρισμό).</div>
+        <div class="hint" id="ds-info" style="margin-top:10px"></div>
+      </div>
+      <div class="block">
+        <h2>2. Ρυθμίσεις</h2>
+        <div class="grid3">
+          <label class="f"><span>Epochs <output data-for="tr-epochs"></output></span><input type="range" id="tr-epochs" min="20" max="1000" step="10" value="300"></label>
+          <label class="f"><span>Batch size <output data-for="tr-batch"></output></span><input type="range" id="tr-batch" min="1" max="32" step="1" value="8"></label>
+          <label class="f"><span>Αποθήκευση κάθε (epochs) <output data-for="tr-save"></output></span><input type="range" id="tr-save" min="5" max="100" step="5" value="25"></label>
+          <label class="f"><span>Sample rate</span><select id="tr-sr"><option value="40000" selected>40k (προτεινόμενο)</option><option value="48000">48k</option><option value="32000">32k</option></select></label>
+          <label class="f"><span>Vocoder</span><select id="tr-vocoder"><option>HiFi-GAN</option><option>RefineGAN</option></select></label>
+          <label class="f"><span>Αλγόριθμος pitch</span><select id="tr-f0"><option>rmvpe</option><option>fcpe</option><option>crepe</option></select></label>
+        </div>
+        <details class="adv">
+          <summary>Περισσότερα</summary>
+          <div class="grid3">
+            <label class="f"><span>Embedder</span><select id="tr-emb"></select></label>
+            <label class="f"><span>Κόψιμο ήχου</span><select id="tr-cut"><option value="Automatic">Αυτόματο</option><option value="Simple">Απλό</option><option value="Skip">Καθόλου</option></select></label>
+            <label class="f"><span>Κανονικοποίηση</span><select id="tr-norm"><option value="post">Ανά κομμάτι</option><option value="pre">Όλο μαζί</option><option value="none">Καμία</option></select></label>
+            <label class="f"><span>Αρχεία σιωπής <output data-for="tr-mutes"></output></span><input type="range" id="tr-mutes" min="0" max="10" step="1" value="2"></label>
+            <label class="f"><span>Κάρτες (GPU)</span><input type="text" id="tr-gpu" value="0"></label>
+          </div>
+          <div class="grid2" style="margin-top:14px">
+            <label class="check"><input type="checkbox" id="tr-pre" checked><span>Χρήση pretrained<small>Πολύ καλύτερο αποτέλεσμα με λιγότερα epochs.</small></span></label>
+            <label class="check"><input type="checkbox" id="tr-noise"><span>Φίλτρο θορύβου στο dataset</span></label>
+            <label class="check"><input type="checkbox" id="tr-cache"><span>Dataset στη μνήμη της κάρτας<small>Πιο γρήγορο, αν έχεις πολλή VRAM.</small></span></label>
+            <label class="check"><input type="checkbox" id="tr-ckpt"><span>Checkpointing<small>Λιγότερη VRAM, πιο αργά.</small></span></label>
+            <label class="check"><input type="checkbox" id="tr-fresh"><span>Από την αρχή<small>Σβήνει προηγούμενη εκπαίδευση με το ίδιο όνομα.</small></span></label>
+          </div>
+        </details>
+      </div>
+      <div class="row"><button class="btn go" id="tr-go">Ξεκίνα εκπαίδευση</button><span class="hint" id="tr-note"></span></div>
+      <div class="block" style="margin-top:22px">
+        <h2>Εκπαιδεύσεις</h2>
+        <div id="projects"></div>
+      </div>
+    </section>
+
+    <!-- =================================================== ΕΡΓΑΛΕΙΑ -->
+    <section class="page" data-page="tools">
+      <div class="page-head"><div class="grow"><h1>Εργαλεία</h1></div></div>
+      <div class="block">
+        <h2>Συγχώνευση δύο φωνών</h2>
+        <div class="grid3">
+          <label class="f"><span>Φωνή Α</span><select id="bl-a" data-voice-select></select></label>
+          <label class="f"><span>Φωνή Β</span><select id="bl-b" data-voice-select></select></label>
+          <label class="f"><span>Όνομα νέας φωνής</span><input type="text" id="bl-name" placeholder="π.χ. Μίξη"></label>
+        </div>
+        <label class="f" style="margin-top:14px"><span>Αναλογία <output id="bl-ratio-out"></output></span><input type="range" id="bl-ratio" min="0" max="1" step="0.05" value="0.5"></label>
+        <p class="hint">Θέλει ίδιο sample rate και ίδια έκδοση (π.χ. και οι δύο v2 40k).</p>
+        <button class="btn" id="bl-go">Συγχώνευσε</button>
+      </div>
+      <div class="block">
+        <h2>Εξαγωγή σε ONNX</h2>
+        <div class="row"><select id="onnx-model" data-voice-select style="max-width:320px"></select><button class="btn" id="onnx-go">Εξαγωγή</button></div>
+      </div>
+      <div class="block">
+        <h2>Πληροφορίες φωνής</h2>
+        <div class="row"><select id="info-model" data-voice-select style="max-width:320px"></select></div>
+        <dl class="kv" id="info-out" style="margin-top:14px"></dl>
+      </div>
+    </section>
+
+    <!-- =================================================== ΡΥΘΜΙΣΕΙΣ -->
+    <section class="page" data-page="settings">
+      <div class="page-head"><div class="grow"><h1>Ρυθμίσεις</h1></div></div>
+      <div class="block">
+        <h2>Προεπιλογές</h2>
+        <div class="grid3">
+          <label class="f"><span>Αλγόριθμος pitch</span><select id="set-f0"></select></label>
+          <label class="f"><span>Μορφή αρχείων</span><select id="set-format" data-formats></select></label>
+          <label class="f"><span>Μοντέλο διαχωρισμού</span><select id="set-sep"></select></label>
+          <label class="f"><span>Karaoke</span><select id="set-kar"></select></label>
+          <label class="f"><span>De-reverb</span><select id="set-drv"></select></label>
+          <label class="f"><span>Denoise</span><select id="set-dn"></select></label>
+        </div>
+        <label class="check local-only" style="margin-top:14px"><input type="checkbox" id="set-browser"><span>Άνοιγμα browser στην εκκίνηση</span></label>
+        <div class="row" style="margin-top:16px"><button class="btn" id="set-save">Αποθήκευση</button></div>
+      </div>
+      <div class="block">
+        <h2>Σύστημα</h2>
+        <dl class="kv" id="sysinfo"></dl>
+        <div class="row local-only" style="margin-top:14px"><button class="btn sm" data-open="">Άνοιξε τον φάκελο δεδομένων</button><button class="btn sm" data-open="outputs">Φάκελος αποτελεσμάτων</button></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="jobs" id="jobs">
+    <div class="jobs-head"><h2>Εργασίες</h2><button class="btn sm ghost" id="jobs-clear">Καθαρισμός</button><button class="btn sm ghost jobs-toggle" style="display:none" id="jobs-close">Κλείσιμο</button></div>
+    <div class="jobs-list" id="jobs-list"></div>
+  </aside>
+</div>
+<nav class="mobile-tabs" id="mtabs"></nav>
+<button class="btn jobs-toggle" id="jobs-open" style="display:none;position:fixed;right:16px;top:16px;z-index:25">Εργασίες <span id="jobs-badge"></span></button>
+
+<dialog id="dlg-voice"><div class="dh"><h3>Διάλεξε φωνή</h3><button class="btn sm ghost" data-close>Κλείσιμο</button></div><div class="db"><input type="text" id="dlg-voice-q" placeholder="Αναζήτηση…"><div class="pick-list" id="dlg-voice-list"></div></div></dialog>
+<dialog id="dlg-edit"><div class="dh"><h3>Επεξεργασία φωνής</h3><button class="btn sm ghost" data-close>Κλείσιμο</button></div><div class="db" id="dlg-edit-body"></div></dialog>
+<div class="toasts" id="toasts"></div>
+<input type="file" id="in-generic" multiple hidden>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

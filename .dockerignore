@@ -1,0 +1,10 @@
+.git
+.github
+data
+.venv
+tools
+**/__pycache__
+engine/ffmpeg.exe
+engine/ffprobe.exe
+engine/rvc/models/predictors/*.pt
+engine/rvc/models/embedders/contentvec
