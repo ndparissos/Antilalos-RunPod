@@ -49,6 +49,17 @@ def gpu_info() -> dict:
     return {"device": "cpu", "gpus": [], "torch": torch.__version__, "cuda": None}
 
 
+def vram_gb() -> float:
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return torch.cuda.get_device_properties(0).total_memory / 1024**3
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
+
+
 def _need() -> list[Path]:
     m = ENGINE / "rvc" / "models"
     files = [m / "predictors" / "rmvpe.pt", m / "predictors" / "fcpe.pt",

@@ -18,13 +18,14 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /opt/antilalos
 
 COPY requirements.txt ./
-# το diffq (του audio-separator) δεν έχει έτοιμο wheel για Linux/Python 3.12: θέλει compiler μόνο για το build
+# compiler: το diffq (audio-separator) και το pyworld (Vevo2/SoulX) δεν έχουν έτοιμα wheels για Linux.
+# Μένει στο image, γιατί οι μηχανές zero-shot εγκαθίστανται μέσα από την εφαρμογή.
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential python3-dev \
     && uv venv /opt/venv --python /usr/bin/python3 \
     && uv pip install --python /opt/venv/bin/python -r requirements.txt \
          torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 \
          --extra-index-url https://download.pytorch.org/whl/cu128 --index-strategy unsafe-best-match \
-    && apt-get purge -y build-essential python3-dev && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* /root/.cache
+    && rm -rf /var/lib/apt/lists/* /root/.cache
 
 COPY engine ./engine
 COPY app ./app

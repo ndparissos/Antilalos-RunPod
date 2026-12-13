@@ -21,7 +21,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, Web
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import engine, jobs, library, live, tasks, training
+from . import engine, jobs, library, live, references, tasks, training, xengines
 from . import settings as st
 from .edition import EDITION
 from .paths import DATA, ENGINE, IS_LOCAL, OUTPUTS, RECORDINGS, ROOT, UPLOADS
@@ -37,6 +37,7 @@ async def lifespan(_app):
     engine.ensure_prerequisites_job()
     yield
     live.device_stop()
+    xengines.unload_all()
     jobs.save()
 
 
@@ -354,22 +355,24 @@ def _q(s):
 
 # ------------------------------------------------------------------ εργασίες
 def _need_model(body):
-    if not body.get("model"):
+    if not body.get("model") and not body.get("reference"):
         raise HTTPException(400, "Διάλεξε φωνή.")
-    library.get(body["model"])
+    t = tasks.resolve_target(body)
+    if t["kind"] == "ref" and not xengines.installed(t["engine"]):
+        raise HTTPException(400, f"Η μηχανή {xengines.ENGINES[t['engine']]['name']} δεν είναι εγκατεστημένη. Πήγαινε στις «Μηχανές».")
+    return t
 
 
 @app.post("/api/convert")
 async def convert(req: Request):
     body = await req.json()
-    _need_model(body)
+    m = _need_model(body)
     if not body.get("files"):
         raise HTTPException(400, "Ανέβασε τουλάχιστον ένα αρχείο ήχου.")
     for f in body["files"]:
         tasks.upload_path(f)
-    m = library.get(body["model"])
     names = [tasks.upload_name(f) for f in body["files"]]
-    title = (names[0] if len(names) == 1 else f"{len(names)} αρχεία") + f" → {m['name']}"
+    title = (names[0] if len(names) == 1 else f"{len(names)} αρχεία") + f" → {m['label']}"
     kind = "song" if body.get("mode") == "song" else "convert"
     return jobs.submit(kind, title, tasks.run_convert, body)
 
@@ -388,8 +391,8 @@ async def tts(req: Request):
     body = await req.json()
     if not (body.get("text") or "").strip():
         raise HTTPException(400, "Γράψε κείμενο.")
-    if body.get("model"):
-        library.get(body["model"])
+    if body.get("model") or body.get("reference"):
+        _need_model(body)
     return jobs.submit("tts", "Κείμενο: " + body["text"].strip()[:50], tasks.run_tts, body)
 
 
@@ -440,6 +443,59 @@ def jobs_delete(jid: str, files: bool = False):
                 except OSError:
                     pass
     jobs.delete(jid)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ μηχανές zero-shot
+@app.get("/api/engines")
+def engines_list():
+    return xengines.status()
+
+
+@app.post("/api/engines/{eid}/install")
+def engines_install(eid: str):
+    if eid not in xengines.ENGINES:
+        raise HTTPException(404, "Άγνωστη μηχανή.")
+    for j in jobs.listing():
+        if j["kind"] == "engine-install" and j["status"] in ("queued", "running"):
+            raise HTTPException(400, "Γίνεται ήδη μια εγκατάσταση. Περίμενε να τελειώσει.")
+    return jobs.submit("engine-install", f"Εγκατάσταση {xengines.ENGINES[eid]['name']}", xengines.run_install,
+                       {"engine": eid}, lane="train" if not jobs.busy("train") else "io")
+
+
+@app.delete("/api/engines/{eid}")
+def engines_uninstall(eid: str):
+    xengines.uninstall(eid)
+    return {"ok": True}
+
+
+@app.post("/api/engines/unload")
+def engines_unload():
+    xengines.unload_all()
+    return {"ok": True}
+
+
+@app.get("/api/references")
+def refs_list():
+    return references.listing()
+
+
+@app.post("/api/references")
+async def refs_add(req: Request):
+    body = await req.json()
+    tasks.upload_path(body.get("file", ""))
+    return jobs.submit("reference", "Νέο δείγμα: " + (body.get("name") or tasks.upload_name(body["file"]))[:50],
+                       references.run_add, body)
+
+
+@app.patch("/api/references/{rid}")
+async def refs_rename(rid: str, req: Request):
+    return references.rename(rid, (await req.json()).get("name") or rid)
+
+
+@app.delete("/api/references/{rid}")
+def refs_delete(rid: str):
+    references.delete(rid)
     return {"ok": True}
 
 
@@ -566,7 +622,7 @@ def recordings_delete(name: str):
 @app.get("/files/{rel:path}")
 def files(rel: str, download: bool = False):
     p = (DATA / rel).resolve()
-    allowed = [OUTPUTS, RECORDINGS, UPLOADS]
+    allowed = [OUTPUTS, RECORDINGS, UPLOADS, references.REFS]
     if not any(p.is_relative_to(a.resolve()) for a in allowed) or not p.is_file():
         raise HTTPException(404, "Δεν βρέθηκε.")
     if download:

@@ -17,7 +17,7 @@
    - Container Image: `ghcr.io/ndparissos/antilalos-runpod:latest`
    - Container Registry Credentials: `ghcr`
    - Container Disk: `20` GB
-   - Volume Disk: `40` GB (ή περισσότερο αν θα εκπαιδεύεις), Volume Mount Path: `/workspace`
+   - Volume Disk: `40` GB μόνο με RVC, `80` GB αν θα βάλεις και τις μηχανές zero-shot (Seed-VC, Vevo2, SoulX-Singer). Volume Mount Path: `/workspace`
    - Expose HTTP Ports: `7870`
    - Environment Variables: **`ANTILALOS_PASSWORD`** = κωδικός με 10+ χαρακτήρες (**υποχρεωτικό**, γιατί το link του RunPod είναι δημόσιο)
 
@@ -29,6 +29,11 @@
 
 Φωνές, μοντέλα και αποτελέσματα μένουν στο `/workspace/antilalos`. Με **Stop** μένουν, με **Terminate** σβήνονται
 (εκτός αν χρησιμοποιείς Network Volume). Μεγάλα αρχεία (π.χ. `.index` 500 MB) ανεβαίνουν κανονικά, σε κομμάτια.
+
+## Μηχανές zero-shot
+
+Από τη σελίδα **Μηχανές** εγκαθιστάς Seed-VC, Vevo2 και SoulX-Singer. Μπαίνουν στο `/workspace/antilalos/engines`,
+οπότε μένουν και στο επόμενο pod (με Stop ή Network Volume). Η πρώτη εγκατάσταση κάθε μηχανής παίρνει 5–10 λεπτά.
 
 ## Live στο RunPod
 

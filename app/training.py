@@ -130,6 +130,9 @@ def run_train(jid: str, p: dict):
     emb = p.get("embedder_model", "contentvec")
     total = int(p.get("epochs", 300))
     steps = p.get("steps") or ["preprocess", "extract", "train", "index", "publish"]
+    from . import xengines
+
+    xengines.unload_all()          # η εκπαίδευση θέλει όλη την κάρτα
 
     if p.get("fresh") and exp.exists() and "preprocess" in steps:
         shutil.rmtree(exp, ignore_errors=True)

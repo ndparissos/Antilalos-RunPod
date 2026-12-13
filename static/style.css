@@ -405,3 +405,24 @@ dialog .db { padding: 6px 20px 20px; overflow-y: auto; max-height: calc(80vh - 7
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------ μηχανές & δείγματα */
+.engine { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.engine:last-child { border-bottom: 0; }
+.engine h3 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 10px; }
+.engine p { margin: 4px 0 8px; color: var(--muted); max-width: 64ch; }
+.engine .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--dim); }
+.engine .facts b { color: var(--muted); font-weight: 500; }
+.engine .side { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; justify-content: center; }
+.tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+.tag.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.tag.run { background: color-mix(in srgb, var(--out) 18%, transparent); color: var(--out); }
+.refs { display: flex; flex-direction: column; }
+.ref { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(160px, 280px) auto; gap: 14px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.ref:last-child { border-bottom: 0; }
+.ref audio { width: 100%; height: 32px; }
+.ref.sel .nm { color: var(--out); }
+.avatar.ring { background: none; border: 2px dashed hsl(var(--h) 80% 70%); color: hsl(var(--h) 80% 75%); }
+.pick-group { margin: 14px 0 4px; font-size: 13px; color: var(--dim); }
+.seg button .tag { margin-left: 6px; }
+@media (max-width: 760px) { .ref { grid-template-columns: 40px minmax(0, 1fr); } .ref audio, .ref .acts { grid-column: 2; } .engine { grid-template-columns: 1fr; } .engine .side { align-items: flex-start; flex-direction: row; } }

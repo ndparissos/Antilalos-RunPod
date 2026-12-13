@@ -42,6 +42,16 @@
         </div>
       </div>
       <div class="block">
+        <h2>Δείγματα φωνής <small>για Seed-VC, Vevo2 και SoulX-Singer, χωρίς εκπαίδευση</small></h2>
+        <div class="drop" id="drop-refs" tabindex="0" role="button"><b>Ρίξε εδώ ένα κομμάτι ήχου με τη φωνή που θέλεις</b><br>10–30 δευτερόλεπτα καθαρής φωνής είναι ιδανικά. Μπορεί να είναι και από τραγούδι.</div>
+        <div class="grid3" style="margin-top:14px">
+          <label class="check"><input type="checkbox" id="ref-isolate"><span>Έχει μουσική<small>Κράτα μόνο τη φωνή (διαχωρισμός).</small></span></label>
+          <label class="check"><input type="checkbox" id="ref-dereverb"><span>Αφαίρεση reverb</span></label>
+          <div class="row"><label class="f" style="flex:1"><span>Από (″)</span><input type="number" id="ref-start" min="0" step="0.5" value="0"></label><label class="f" style="flex:1"><span>Έως (″)</span><input type="number" id="ref-end" min="0" step="0.5" placeholder="τέλος"></label></div>
+        </div>
+        <div id="refs" style="margin-top:14px"></div>
+      </div>
+      <div class="block">
         <h2>Η βιβλιοθήκη σου <small id="voices-count"></small></h2>
         <div class="row" style="margin-bottom:8px"><input type="text" id="voice-filter" placeholder="Αναζήτηση…" style="max-width:320px"></div>
         <div class="voices" id="voices"></div>
@@ -53,6 +63,20 @@
       <div class="page-head">
         <div class="grow"><h1>Μετατροπή αρχείου</h1><p>Ανέβασε ηχογράφηση ή τραγούδι και άλλαξε τη φωνή.</p></div>
         <div class="voice-pick" data-voice-pick></div>
+      </div>
+      <div class="block" id="conv-engine-block" style="display:none">
+        <h2>Μηχανή</h2>
+        <div class="seg" id="conv-engine"></div>
+        <p class="hint" id="conv-engine-hint" style="margin:10px 0 0"></p>
+        <div class="grid3" style="margin-top:14px">
+          <label class="f"><span>Βήματα (ποιότητα/ταχύτητα) <output data-for="zs-steps"></output></span><input type="range" id="zs-steps" min="4" max="64" step="1" value="30"></label>
+          <label class="f"><span>CFG <output data-for="zs-cfg"></output></span><input type="range" id="zs-cfg" min="0" max="5" step="0.1" value="0.7"></label>
+          <label class="f" id="zs-ref-wrap"><span>Πόσο από το δείγμα (″) <output data-for="zs-ref"></output></span><input type="range" id="zs-ref" min="5" max="45" step="1" value="15"></label>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <label class="check"><input type="checkbox" id="zs-auto" checked><span>Αυτόματος τόνος<small>Φέρνει τη φωνή στο ύψος του δείγματος. Αν βάλεις τόνο με το χέρι, μετράει εκείνος.</small></span></label>
+          <label class="check" id="zs-singing-wrap"><input type="checkbox" id="zs-singing"><span>Είναι τραγούδι (χωρίς μουσική)<small>Για a cappella: κρατά ακριβώς τη μελωδία.</small></span></label>
+        </div>
       </div>
       <div class="block">
         <div class="seg" id="conv-mode">
@@ -282,6 +306,12 @@
         <div class="row"><select id="info-model" data-voice-select style="max-width:320px"></select></div>
         <dl class="kv" id="info-out" style="margin-top:14px"></dl>
       </div>
+    </section>
+
+    <!-- =================================================== ΜΗΧΑΝΕΣ -->
+    <section class="page" data-page="engines">
+      <div class="page-head"><div class="grow"><h1>Μηχανές</h1><p>Το RVC είναι πάντα έτοιμο. Οι μηχανές zero-shot μιμούνται μια φωνή από ένα δείγμα, χωρίς εκπαίδευση. Εγκατάστησε όποιες θες: η καθεμία κατεβαίνει μόνο μία φορά.</p></div></div>
+      <div id="engines"></div>
     </section>
 
     <!-- =================================================== ΡΥΘΜΙΣΕΙΣ -->

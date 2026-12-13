@@ -100,6 +100,10 @@ async def browser_session(ws: WebSocket):
         init = json.loads(await ws.receive_text())
         model = library.get(init["model"])
         params = _params(model, init)
+        from . import engine as _eng, xengines
+
+        if 0 < _eng.vram_gb() < 16:
+            xengines.unload_all()       # το live θέλει την κάρτα ελεύθερη
         _set(model=model["name"])
         await ws.send_text(json.dumps({"type": "status", "message": f"Φόρτωση της φωνής «{model['name']}» στην κάρτα…"}))
 

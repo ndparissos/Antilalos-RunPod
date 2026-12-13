@@ -40,9 +40,39 @@ def _stem(name: str) -> str:
     return library.safe_name(Path(name).stem)[:50]
 
 
+# ---------------------------------------------------------------- στόχος: φωνή RVC ή δείγμα + μηχανή zero-shot
+def resolve_target(p: dict) -> dict:
+    from . import references, xengines
+
+    if p.get("reference"):
+        ref = references.get(p["reference"])
+        eid = p.get("engine") or "seedvc"
+        if eid not in xengines.ENGINES:
+            raise ValueError("Άγνωστη μηχανή.")
+        return {"kind": "ref", "engine": eid, "name": ref["name"], "ref": ref,
+                "label": f"{ref['name']} ({xengines.ENGINES[eid]['name']})"}
+    m = library.get(p["model"])
+    return {"kind": "rvc", "engine": "rvc", "name": m["name"], "model": m, "label": m["name"]}
+
+
+def convert_with(target: dict, src: Path, dst: Path, o: dict, jid: str | None, singing: bool = False) -> Path:
+    from . import xengines
+
+    if target["kind"] == "rvc":
+        if 0 < engine.vram_gb() < 12:
+            xengines.unload_all()            # λίγη VRAM: κάτω οι μεγάλες μηχανές πριν το RVC
+        return engine.convert_file(src, dst, target["model"], o)
+    mono = dst.with_name(dst.stem + "_src_mono.wav")
+    audio.to_wav(src, mono, sr=44100, mono=True)
+    try:
+        return xengines.convert(target["engine"], mono, Path(target["ref"]["path"]), dst, o, jid, singing)
+    finally:
+        mono.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- μετατροπή
 def run_convert(jid: str, p: dict):
-    model = library.get(p["model"])
+    model = resolve_target(p)
     o = p.get("options", {})
     fmt = o.get("export_format", "WAV")
     files = p["files"]
@@ -67,7 +97,7 @@ def run_convert(jid: str, p: dict):
             if o.get("dereverb") or o.get("denoise"):
                 voice_in = _clean_voice(jid, wav, work, o, prefix, base, step)
             jobs.update(jid, stage=f"{prefix}Μετατροπή φωνής «{name}» → {model['name']}…", progress=base + step * 0.5)
-            res = engine.convert_file(voice_in, work / "converted.wav", model, o)
+            res = convert_with(model, voice_in, work / "converted.wav", o, jid, singing=bool(o.get("singing")))
             final = audio.export(res, out / f"{name} ({tag})", fmt)
             jobs.add_output(jid, final, f"{name} → {model['name']}")
         else:
@@ -98,7 +128,7 @@ def run_convert(jid: str, p: dict):
             jobs.check(jid)
             engine.free_memory()
             jobs.update(jid, stage=f"{prefix}Μετατροπή φωνής → {model['name']}…", progress=base + step * 0.6)
-            conv = engine.convert_file(lead, work / "converted_vocals.wav", model, o)
+            conv = convert_with(model, lead, work / "converted_vocals.wav", o, jid, singing=True)
             jobs.check(jid)
             jobs.update(jid, stage=f"{prefix}Μίξη…", progress=base + step * 0.9)
             semis = int(o.get("pitch", 0)) if o.get("shift_instrumental") else 0
@@ -215,16 +245,16 @@ def run_tts(jid: str, p: dict):
     if r.returncode != 0 or not tts_wav.exists():
         raise RuntimeError("Το TTS απέτυχε (θέλει internet): " + (r.stderr or r.stdout)[-500:])
     fmt = p.get("options", {}).get("export_format", "WAV")
-    if p.get("model"):
-        model = library.get(p["model"])
+    if p.get("model") or p.get("reference"):
+        model = resolve_target(p)
         jobs.update(jid, stage=f"Μετατροπή στη φωνή {model['name']}…", progress=0.5)
-        res = engine.convert_file(tts_wav, out / "converted.wav", model, p.get("options", {}))
+        res = convert_with(model, tts_wav, out / "converted.wav", p.get("options", {}), jid)
         jobs.add_output(jid, audio.export(res, out / f"ομιλία ({library.safe_name(model['name'])})", fmt),
                         f"Ομιλία · {model['name']}")
         (out / "converted.wav").unlink(missing_ok=True)
     else:
         jobs.add_output(jid, audio.export(tts_wav, out / "ομιλία", fmt), "Ομιλία (χωρίς RVC)")
-    if p.get("model"):
+    if p.get("model") or p.get("reference"):
         tts_wav.unlink(missing_ok=True)
 
 
